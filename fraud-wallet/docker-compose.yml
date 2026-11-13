@@ -1,0 +1,36 @@
+# Local platform. Phase 0 only runs PostgreSQL; services are added phase by phase.
+# Rule for the whole project: only the API gateway will ever be reachable from outside.
+# For now PostgreSQL is bound to 127.0.0.1 so only your own machine can connect.
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: fw-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      ACCOUNT_DB_PASSWORD: ${ACCOUNT_DB_PASSWORD}
+      TRANSACTION_DB_PASSWORD: ${TRANSACTION_DB_PASSWORD}
+      FRAUD_DB_PASSWORD: ${FRAUD_DB_PASSWORD}
+      NOTIFICATION_DB_PASSWORD: ${NOTIFICATION_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+
+volumes:
+  postgres-data:
+
+# A private network. Services will join it; only the gateway will also publish a port.
+networks:
+  backend:
+    driver: bridge

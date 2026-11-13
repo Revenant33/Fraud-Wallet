@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  secret-scan:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  compose-validate:
+    name: Validate Docker Compose file
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check compose syntax with the example env
+        run: docker compose --env-file .env.example config --quiet
+
+  # Added in later phases:
+  #   build-and-test   (Maven, JUnit, Testcontainers)
+  #   dependency-scan  (OWASP Dependency-Check)
+  #   image-scan       (Trivy)
+  #   publish          (container registry)

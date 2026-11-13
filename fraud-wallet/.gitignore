@@ -1,0 +1,47 @@
+# Secrets: never commit these
+.env
+*.pem
+*.key
+*.p12
+*.jks
+secrets/
+
+# Java / Maven / Gradle
+target/
+build/
+.gradle/
+*.class
+*.log
+hs_err_pid*
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# ML artifacts: large and regenerated (version them with a registry, not git)
+ml-trainer/data/raw/
+ml-trainer/data/processed/
+ml-trainer/models/*.pkl
+ml-trainer/models/*.joblib
+ml-trainer/models/*.onnx
+
+# Node / frontend
+node_modules/
+dist/
+.vite/
+
+# OS
+.DS_Store
+Thumbs.db

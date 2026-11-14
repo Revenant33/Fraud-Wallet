@@ -18,14 +18,15 @@ import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import com.fraudwallet.account.domain.AccountNotFoundException;
+import com.fraudwallet.account.domain.BusinessRuleException;
 
 /**
  * One place that turns exceptions into HTTP responses, using the standard "problem details"
  * format (RFC 9457, content type application/problem+json).
  *
  * The base class already handles the usual web errors (malformed JSON, wrong parameter type,
- * missing parameter, unknown URL, ...). We add the validation details, our own not-found case
- * and a last-resort handler that never leaks internals.
+ * missing parameter, unknown URL, ...). We add the validation details, our own not-found case,
+ * business rule violations and a last-resort handler that never leaks internals.
  */
 @RestControllerAdvice
 public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
@@ -55,6 +56,18 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.NOT_FOUND, "No account matches the given identifier.");
         problem.setTitle("Account not found");
+        return problem;
+    }
+
+    /**
+     * 409: the request is valid but a business rule forbids it (not enough funds, account
+     * blocked, ...). The "code" property lets another service react without parsing text.
+     */
+    @ExceptionHandler(BusinessRuleException.class)
+    public ProblemDetail handleBusinessRule(BusinessRuleException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
+        problem.setTitle("Business rule violated");
+        problem.setProperty("code", ex.getCode());
         return problem;
     }
 

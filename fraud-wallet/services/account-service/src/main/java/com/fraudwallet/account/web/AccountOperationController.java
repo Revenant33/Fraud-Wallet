@@ -1,0 +1,48 @@
+package com.fraudwallet.account.web;
+
+import java.util.UUID;
+
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.fraudwallet.account.domain.OperationType;
+import com.fraudwallet.account.service.AccountOperationService;
+import com.fraudwallet.account.service.OperationOutcome;
+
+import jakarta.validation.Valid;
+
+/**
+ * Internal API: called by other services (transaction-service), never by customers.
+ * That is why it lives under /internal. The gateway will not route this prefix, and
+ * service-to-service authentication arrives in phase 3.
+ */
+@RestController
+@RequestMapping("/internal/accounts/{accountId}")
+public class AccountOperationController {
+
+    private final AccountOperationService operationService;
+
+    public AccountOperationController(AccountOperationService operationService) {
+        this.operationService = operationService;
+    }
+
+    @PostMapping("/debit")
+    public OperationResponse debit(@PathVariable("accountId") UUID accountId,
+                                   @Valid @RequestBody OperationRequest request) {
+        return execute(accountId, request, OperationType.DEBIT);
+    }
+
+    @PostMapping("/credit")
+    public OperationResponse credit(@PathVariable("accountId") UUID accountId,
+                                    @Valid @RequestBody OperationRequest request) {
+        return execute(accountId, request, OperationType.CREDIT);
+    }
+
+    private OperationResponse execute(UUID accountId, OperationRequest request, OperationType type) {
+        OperationOutcome outcome = operationService.apply(accountId, request.operationId(), type, request.amount());
+        return OperationResponse.from(outcome.operation(), outcome.replayed());
+    }
+}

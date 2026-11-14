@@ -1,0 +1,18 @@
+# Dependabot opens pull requests when a dependency has a newer version or a security fix.
+# This is how a real project keeps its supply chain up to date.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /services/account-service
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /services/account-service
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

@@ -4,7 +4,7 @@ A mini online-banking platform whose core is **fraud detection on transfers**.
 Spring Boot microservices, Keycloak security, Kafka events, a trained fraud model,
 Docker, CI/CD and monitoring. End-of-year project, built solo over 6 to 8 weeks.
 
-> Status: **Phase 0 (framing)**. See `docs/` for the project brief and ADRs.
+> Status: **Phase 1 (first service: account-service)**. See `docs/` for the project brief and ADRs.
 
 ## Repository layout
 
@@ -59,6 +59,16 @@ Wipe the data too, so the init script runs again from scratch:
 ```bash
 docker compose down -v
 ```
+
+## Run the first service (Phase 1)
+
+```bash
+docker compose up -d --build account-service
+curl http://localhost:8081/actuator/health
+```
+
+See [services/account-service/README.md](services/account-service/README.md) for the API,
+the tests and troubleshooting.
 
 ## Working rules
 

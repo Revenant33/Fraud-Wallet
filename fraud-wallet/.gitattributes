@@ -1,0 +1,8 @@
+# Keep line endings stable across Windows and Linux.
+# Shell scripts and Dockerfiles run inside Linux containers: CRLF line endings break them
+# ("bad interpreter", "no such file or directory").
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf

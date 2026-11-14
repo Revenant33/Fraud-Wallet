@@ -88,6 +88,59 @@ public class Account {
                 now);
     }
 
+    /**
+     * Takes money out. Only an ACTIVE account can pay, and never more than it holds.
+     */
+    public void debit(BigDecimal amount) {
+        requireValidAmount(amount);
+        if (status != AccountStatus.ACTIVE) {
+            throw new AccountNotActiveException();
+        }
+        if (balance.compareTo(amount) < 0) {
+            throw new InsufficientFundsException();
+        }
+        balance = balance.subtract(amount);
+    }
+
+    /**
+     * Puts money in. A FROZEN account can still receive money on purpose: a refund (undoing a
+     * failed transfer) must always be possible, even if the account was frozen in the meantime.
+     * Only a CLOSED account refuses.
+     */
+    public void credit(BigDecimal amount) {
+        requireValidAmount(amount);
+        if (status == AccountStatus.CLOSED) {
+            throw new AccountNotActiveException();
+        }
+        balance = balance.add(amount);
+    }
+
+    /** Blocks outgoing payments (used later by the fraud system). */
+    public void freeze() {
+        if (status == AccountStatus.CLOSED) {
+            throw new AccountNotActiveException();
+        }
+        status = AccountStatus.FROZEN;
+    }
+
+    /** Only an empty account can be closed. */
+    public void close() {
+        if (balance.signum() != 0) {
+            throw new IllegalStateException("Only an empty account can be closed");
+        }
+        status = AccountStatus.CLOSED;
+    }
+
+    private static void requireValidAmount(BigDecimal amount) {
+        Objects.requireNonNull(amount, "amount");
+        if (amount.signum() <= 0) {
+            throw new IllegalArgumentException("Amount must be positive");
+        }
+        if (amount.scale() > 2) {
+            throw new IllegalArgumentException("Amount cannot have more than 2 decimals");
+        }
+    }
+
     public UUID getId() {
         return id;
     }

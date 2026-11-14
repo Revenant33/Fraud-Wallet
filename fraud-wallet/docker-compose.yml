@@ -1,6 +1,7 @@
-# Local platform. Phase 0 only runs PostgreSQL; services are added phase by phase.
+# Local platform. Services are added phase by phase.
 # Rule for the whole project: only the API gateway will ever be reachable from outside.
-# For now PostgreSQL is bound to 127.0.0.1 so only your own machine can connect.
+# For now PostgreSQL and account-service are bound to 127.0.0.1, so only your own machine
+# can connect. The account-service port disappears in phase 2, when the gateway takes over.
 
 services:
   postgres:
@@ -24,6 +25,30 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    networks:
+      - backend
+
+  account-service:
+    build:
+      context: ./services/account-service
+    container_name: fw-account-service
+    restart: unless-stopped
+    environment:
+      # Inside the Compose network, "postgres" is the database container's DNS name.
+      DB_URL: jdbc:postgresql://postgres:5432/account_db
+      DB_USER: account_svc
+      DB_PASSWORD: ${ACCOUNT_DB_PASSWORD}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8081:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 40s
     networks:
       - backend
 

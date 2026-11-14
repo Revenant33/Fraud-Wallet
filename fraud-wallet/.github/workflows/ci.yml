@@ -28,8 +28,25 @@ jobs:
       - name: Check compose syntax with the example env
         run: docker compose --env-file .env.example config --quiet
 
+  account-service:
+    name: Build and test (account-service)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/account-service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Unit tests plus the integration test (Testcontainers starts PostgreSQL in Docker,
+      # which is preinstalled on GitHub's Ubuntu runners).
+      - name: Build and run tests
+        run: mvn -B verify
+
   # Added in later phases:
-  #   build-and-test   (Maven, JUnit, Testcontainers)
   #   dependency-scan  (OWASP Dependency-Check)
   #   image-scan       (Trivy)
   #   publish          (container registry)

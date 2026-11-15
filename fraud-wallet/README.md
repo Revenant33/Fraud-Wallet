@@ -4,7 +4,7 @@ A mini online-banking platform whose core is **fraud detection on transfers**.
 Spring Boot microservices, Keycloak security, Kafka events, a trained fraud model,
 Docker, CI/CD and monitoring. End-of-year project, built solo over 6 to 8 weeks.
 
-> Status: **Phase 1 (first service: account-service)**. See `docs/` for the project brief and ADRs.
+> Status: **Phase 2b (account-service + transaction-service)**. See `docs/` for the project brief and ADRs.
 
 ## Repository layout
 
@@ -70,6 +70,17 @@ curl http://localhost:8081/actuator/health
 See [services/account-service/README.md](services/account-service/README.md) for the API,
 the tests and troubleshooting.
 
+## Run the transfer service (Phase 2b)
+
+```bash
+docker compose up -d --build            # postgres, account-service, transaction-service
+docker compose ps                       # wait until all three are "healthy"
+```
+
+`transaction-service` listens on `http://localhost:8082` and moves money by calling
+`account-service`. See [services/transaction-service/README.md](services/transaction-service/README.md)
+for the API, how it survives a failing account-service, and a hands-on exercise.
+
 ## Working rules
 
 See [CONTRIBUTING.md](CONTRIBUTING.md): branching, commit messages, and the
@@ -81,7 +92,7 @@ definition of done for each change.
 | --- | --- | --- |
 | 0 | W1 | Framing, repo, Compose + PostgreSQL, minimal CI |
 | 1 | W1-W2 | First Spring Boot service, tests, Docker |
-| 2 | W2-W3 | Gateway, REST between services, resilience |
+| 2 | W2-W3 | 2a idempotent account operations, 2b transfers + resilience, 2c gateway |
 | 3 | W3-W4 | Keycloak, RBAC, self-attack |
 | 4 | W4-W5 | Kafka, outbox, saga |
 | 5 | W5-W6 | Model training, serving, retraining |

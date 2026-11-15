@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: transaction-service
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/transaction_db}
+    username: ${DB_USER:transaction_svc}
+    # No default on purpose: the service refuses to start without a password.
+    password: ${DB_PASSWORD}
+
+  jpa:
+    hibernate:
+      ddl-auto: none
+    open-in-view: false
+
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+
+server:
+  port: 8080
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# How we talk to account-service, and what we do when it misbehaves.
+# See docs/adr/0004-orchestrated-resumable-transfers.md for why each value exists.
+accounts:
+  base-url: ${ACCOUNTS_BASE_URL:http://localhost:8081}
+  connect-timeout-ms: 1000     # give up connecting after 1 s
+  read-timeout-ms: 2000        # give up waiting for an answer after 2 s
+  retry:
+    max-attempts: 3            # 1 call + 2 retries
+    initial-backoff-ms: 200    # then 400 ms (doubles each time)
+  circuit-breaker:
+    sliding-window-size: 10    # judge the last 10 calls
+    minimum-calls: 5           # but not before 5 calls have been made
+    failure-rate-threshold: 50 # open when half of them failed
+    open-duration-ms: 10000    # stay open 10 s, then let a few trial calls through

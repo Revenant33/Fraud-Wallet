@@ -1,7 +1,7 @@
 # Local platform. Services are added phase by phase.
 # Rule for the whole project: only the API gateway will ever be reachable from outside.
-# For now PostgreSQL and account-service are bound to 127.0.0.1, so only your own machine
-# can connect. The account-service port disappears in phase 2, when the gateway takes over.
+# For now PostgreSQL and the services are bound to 127.0.0.1, so only your own machine
+# can connect. The service ports disappear in phase 2c, when the gateway takes over.
 
 services:
   postgres:
@@ -43,6 +43,33 @@ services:
         condition: service_healthy
     ports:
       - "127.0.0.1:8081:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 40s
+    networks:
+      - backend
+
+  transaction-service:
+    build:
+      context: ./services/transaction-service
+    container_name: fw-transaction-service
+    restart: unless-stopped
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/transaction_db
+      DB_USER: transaction_svc
+      DB_PASSWORD: ${TRANSACTION_DB_PASSWORD}
+      # Compose DNS: "account-service" is the other container's name (see ADR 0001).
+      ACCOUNTS_BASE_URL: http://account-service:8080
+    depends_on:
+      # Only the database is required. account-service may be down: that is a case the
+      # service is built to survive, so we do not make the startup depend on it.
+      postgres:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8082:8080"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://localhost:8080/actuator/health || exit 1"]
       interval: 10s

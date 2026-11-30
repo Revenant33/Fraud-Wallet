@@ -1,0 +1,19 @@
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: accounts
+              uri: ${ACCOUNTS_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/accounts/**
+            - id: transfers
+              uri: ${TRANSACTIONS_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/transfers/**
+
+server:
+  port: 8080

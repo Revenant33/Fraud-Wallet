@@ -79,6 +79,10 @@ public class TransferService {
         }
         return new TransferOutcome(process(existing), false);
     }
+    /** Used by the recovery job: moves a stuck transfer forward. */
+    public Transfer resumeStuck(Transfer transfer) {
+        return process(transfer);
+    }
 
     /** Moves the transfer forward as far as possible. Each step saves its own result. */
     private Transfer process(Transfer transfer) {

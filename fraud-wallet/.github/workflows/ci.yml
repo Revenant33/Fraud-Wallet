@@ -34,7 +34,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        service: [account-service, transaction-service]
+        service: [account-service, transaction-service, api-gateway]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

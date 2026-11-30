@@ -1,3 +1,4 @@
+
 spring:
   application:
     name: transaction-service
@@ -29,7 +30,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health
   endpoint:
     health:
       probes:

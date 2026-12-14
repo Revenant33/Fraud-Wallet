@@ -1,10 +1,22 @@
 # Fraud Wallet
 
 A mini online-banking platform whose core is **fraud detection on transfers**.
-Spring Boot microservices, Keycloak security, Kafka events, a trained fraud model,
-Docker, CI/CD and monitoring. End-of-year project, built solo over 6 to 8 weeks.
+Spring Boot microservices, Keycloak security, a trained fraud model, Docker, CI/CD.
+End-of-year project, built by a two-person team.
 
-> Status: **Phase 2b (account-service + transaction-service)**. See `docs/` for the project brief and ADRs.
+> Status: **Phase 3 next (security).** The accounts, the transfer saga and the API gateway are done.
+> See [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) for the full picture and `docs/adr/` for the decisions.
+
+## How it works
+
+```
+Client -> api-gateway (the only published port) -> account-service, transaction-service
+                                                        |
+                                              PostgreSQL (one database per service)
+```
+
+- A transfer is a debit then a credit, run as a resumable saga: if a service is down, the transfer stays in progress and a background job finishes it later. Money is never moved twice.
+- Fraud detection is hybrid: a fast rules check before a transfer, a machine-learning score after it (ADR 0005). Planned.
 
 ## Repository layout
 
@@ -13,73 +25,66 @@ fraud-wallet/
 ├── services/
 │   ├── api-gateway/            Spring Cloud Gateway, the only public entry
 │   ├── account-service/        customers, accounts, balances
-│   ├── transaction-service/    transfers, idempotency, saga, outbox
-│   ├── fraud-service/          rules + model call, decision, review queue
-│   └── notification-service/   Kafka consumer: alerts and audit trail
-├── ml-trainer/                 Python: train, evaluate, export the model
-├── frontend/                   React app (last phase)
+│   ├── transaction-service/    transfers, idempotency, saga, recovery job, history
+│   └── fraud-service/          planned: rules, outbox receiver, cases, review queue
+├── ml/                         planned: Python simulator, features, training, model-service
+├── frontend/                   planned: minimal React app
 ├── infra/
-│   ├── postgres/init/          creates one database + one role per service
-│   └── monitoring/             Prometheus and Grafana config (later)
+│   └── postgres/init/          creates one database + one role per service
 ├── docs/
+│   ├── PROJECT_CONTEXT.md      status, design, conventions (start here)
 │   ├── adr/                    Architecture Decision Records
-│   ├── architecture/           diagrams
+│   ├── ml/                     AI track guide and contract
 │   └── security/               threat model, scan reports, self-attack log
 ├── .github/workflows/          CI pipeline
-├── docker-compose.yml          local platform (grows phase by phase)
+├── docker-compose.yml          local platform
 └── .env.example                template for local secrets (copy to .env)
 ```
 
-## Quick start (Phase 0)
+## Run it
 
-Requirements: Docker with Compose v2. Nothing else is needed yet.
-
-```bash
-cp .env.example .env          # then edit the passwords
-docker compose up -d          # starts PostgreSQL
-docker compose ps             # wait until it shows "healthy"
-```
-
-Check that the four databases exist:
+Requirements: Docker Desktop (running). JDK 21+ and Maven only to run the tests.
 
 ```bash
-docker compose exec postgres psql -U postgres -c "\l"
+cp .env.example .env            # then edit the passwords
+docker compose up -d --build    # postgres, account-service, transaction-service, api-gateway
+docker compose ps               # wait until everything shows "healthy"
 ```
 
-You should see `account_db`, `transaction_db`, `fraud_db` and `notification_db`.
+Only the gateway is reachable from your machine, on `http://localhost:8080`. The services and the
+database are on a private Docker network.
 
-Stop everything (data is kept in a Docker volume):
+Create an account through the gateway (use Git Bash on Windows, not PowerShell):
+
+```bash
+curl -s -X POST http://localhost:8080/api/accounts -H "Content-Type: application/json" \
+  -d '{"ownerId":"11111111-1111-1111-1111-111111111111","initialDeposit":100.00}'
+```
+
+Main endpoints (all through the gateway):
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /api/accounts`, `GET /api/accounts/{id}`, `GET /api/accounts?ownerId=` | accounts |
+| `POST /api/transfers` (header `Idempotency-Key`) | create a transfer |
+| `GET /api/transfers/{id}` | one transfer |
+| `GET /api/transfers?accountId=&page=&size=` | transfer history, newest first, paginated |
+
+See the service READMEs ([account-service](services/account-service/README.md),
+[transaction-service](services/transaction-service/README.md)) for details, tests and troubleshooting.
+
+Run the tests of a service:
+
+```bash
+cd services/transaction-service && mvn verify    # needs Docker for Testcontainers
+```
+
+Stop everything (data is kept in a Docker volume), or wipe the data too:
 
 ```bash
 docker compose down
-```
-
-Wipe the data too, so the init script runs again from scratch:
-
-```bash
 docker compose down -v
 ```
-
-## Run the first service (Phase 1)
-
-```bash
-docker compose up -d --build account-service
-curl http://localhost:8081/actuator/health
-```
-
-See [services/account-service/README.md](services/account-service/README.md) for the API,
-the tests and troubleshooting.
-
-## Run the transfer service (Phase 2b)
-
-```bash
-docker compose up -d --build            # postgres, account-service, transaction-service
-docker compose ps                       # wait until all three are "healthy"
-```
-
-`transaction-service` listens on `http://localhost:8082` and moves money by calling
-`account-service`. See [services/transaction-service/README.md](services/transaction-service/README.md)
-for the API, how it survives a failing account-service, and a hands-on exercise.
 
 ## Working rules
 
@@ -88,13 +93,16 @@ definition of done for each change.
 
 ## Roadmap
 
-| Phase | Weeks | Content |
+| Phase | Content | State |
 | --- | --- | --- |
-| 0 | W1 | Framing, repo, Compose + PostgreSQL, minimal CI |
-| 1 | W1-W2 | First Spring Boot service, tests, Docker |
-| 2 | W2-W3 | 2a idempotent account operations, 2b transfers + resilience, 2c gateway |
-| 3 | W3-W4 | Keycloak, RBAC, self-attack |
-| 4 | W4-W5 | Kafka, outbox, saga |
-| 5 | W5-W6 | Model training, serving, retraining |
-| 6 | W6-W7 | CI/CD, monitoring, deployment |
-| 7 | W7-W8 | React frontend, ZAP, load test, report, demo |
+| 0 | Repo, Compose + PostgreSQL, CI | Done |
+| 1 | account-service | Done |
+| 2 | Idempotent debit/credit, transaction-service, gateway, recovery job | Done |
+| 3 | Keycloak, JWT, ownership checks, self-attack | Next |
+| 4 | fraud-service: rules, outbox, review queue | Planned |
+| 5 | AI: simulator, model, model-service (parallel track) | Planned |
+| 6 | Integration, CI image scan, deployment | Planned |
+| 7 | Minimal frontend, demo, report | Planned |
+
+Left out on purpose because of the deadline, and listed as future work: Kafka, a separate
+notification service, Prometheus and Grafana, automatic model retraining.

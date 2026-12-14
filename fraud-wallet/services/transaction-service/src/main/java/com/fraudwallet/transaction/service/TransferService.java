@@ -7,6 +7,10 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.fraudwallet.transaction.client.AccountClient;
@@ -40,6 +44,17 @@ public class TransferService {
     private final TransferRepository transfers;
     private final AccountClient accounts;
     private final Clock clock;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    /** Newest first. The page size is capped so nobody can ask for the whole table in one call. */
+    public Page<Transfer> listForAccount(UUID accountId, int page, int size) {
+        int safePage = Math.max(page, 0);
+        int safeSize = Math.min(Math.max(size, 1), MAX_PAGE_SIZE);
+        // "id" breaks ties, so two transfers created at the same instant never swap places between pages.
+        Pageable pageable = PageRequest.of(safePage, safeSize,
+                Sort.by(Sort.Direction.DESC, "createdAt").and(Sort.by(Sort.Direction.DESC, "id")));
+        return transfers.findByFromAccountIdOrToAccountId(accountId, accountId, pageable);
+    }
 
     public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock) {
         this.transfers = transfers;

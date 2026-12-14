@@ -4,13 +4,7 @@ import java.net.URI;
 import java.util.UUID;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import com.fraudwallet.transaction.service.TransferOutcome;
 import com.fraudwallet.transaction.service.TransferService;
@@ -44,6 +38,12 @@ public class TransferController {
         return ResponseEntity.ok(body);
     }
 
+    @GetMapping
+    public TransferPage list(@RequestParam("accountId") UUID accountId,
+                             @RequestParam(name = "page", defaultValue = "0") int page,
+                             @RequestParam(name = "size", defaultValue = "20") int size) {
+        return TransferPage.from(transferService.listForAccount(accountId, page, size));
+    }
     @GetMapping("/{id}")
     public TransferResponse get(@PathVariable("id") UUID id) {
         return TransferResponse.from(transferService.get(id));

@@ -4,6 +4,12 @@ management:
       exposure:
         include: health
 spring:
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${JWT_ISSUER_URI:http://localhost:8180/realms/fraud-wallet}
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8180/realms/fraud-wallet/protocol/openid-connect/certs}
   application:
     name: api-gateway
   cloud:

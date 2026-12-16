@@ -2,6 +2,7 @@ package com.fraudwallet.account.web;
 
 import java.util.UUID;
 
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -10,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.fraudwallet.account.domain.OperationType;
 import com.fraudwallet.account.service.AccountOperationService;
+import com.fraudwallet.account.service.AccountService;
 import com.fraudwallet.account.service.OperationOutcome;
 
 import jakarta.validation.Valid;
@@ -24,9 +26,17 @@ import jakarta.validation.Valid;
 public class AccountOperationController {
 
     private final AccountOperationService operationService;
+    private final AccountService accountService;
 
-    public AccountOperationController(AccountOperationService operationService) {
+    public AccountOperationController(AccountOperationService operationService, AccountService accountService) {
         this.operationService = operationService;
+        this.accountService = accountService;
+    }
+
+    /** Who owns this account and is it usable. Lets transaction-service check ownership. */
+    @GetMapping
+    public AccountSummaryResponse summary(@PathVariable("accountId") UUID accountId) {
+        return AccountSummaryResponse.from(accountService.get(accountId));
     }
 
     @PostMapping("/debit")

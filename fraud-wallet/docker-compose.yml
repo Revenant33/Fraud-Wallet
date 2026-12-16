@@ -38,6 +38,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/account_db
       DB_USER: account_svc
       DB_PASSWORD: ${ACCOUNT_DB_PASSWORD}
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
     depends_on:
       postgres:
         condition: service_healthy

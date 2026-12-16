@@ -57,6 +57,19 @@ public class AccountService {
         return accountRepository.findById(id).orElseThrow(() -> new AccountNotFoundException(id));
     }
 
+    /**
+     * The account, but only if it belongs to the given owner. Someone else's account gets the
+     * same answer as one that does not exist, so nobody can probe which ids are in use.
+     */
+    @Transactional(readOnly = true)
+    public Account getForOwner(UUID id, UUID ownerId) {
+        Account account = accountRepository.findById(id).orElseThrow(() -> new AccountNotFoundException(id));
+        if (!account.getOwnerId().equals(ownerId)) {
+            throw new AccountNotFoundException(id);
+        }
+        return account;
+    }
+
     @Transactional(readOnly = true)
     public List<Account> listByOwner(UUID ownerId) {
         return accountRepository.findAllByOwnerIdOrderByCreatedAtAsc(ownerId);

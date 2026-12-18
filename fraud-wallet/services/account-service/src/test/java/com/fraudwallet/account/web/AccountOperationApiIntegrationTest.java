@@ -218,8 +218,36 @@ class AccountOperationApiIntegrationTest {
 
     private ResultActions move(String direction, UUID accountId, UUID operationId, String amount) throws Exception {
         return mockMvc.perform(post("/internal/accounts/{accountId}/{direction}", accountId, direction)
+                .header("X-Internal-Auth", "test-secret") // what transaction-service sends
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"operationId\": \"" + operationId + "\", \"amount\": " + amount + "}"));
+    }
+
+    @Test
+    void internalEndpoints_refuseCallsWithoutTheSecret() throws Exception {
+        UUID accountId = openAccount("100.00");
+
+        mockMvc.perform(post("/internal/accounts/{id}/debit", accountId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"operationId\": \"" + UUID.randomUUID() + "\", \"amount\": 10.00}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/internal/accounts/{id}", accountId)
+                        .header("X-Internal-Auth", "wrong"))
+                .andExpect(status().isUnauthorized());
+        assertBalance(accountId, 100.00); // nothing moved
+    }
+
+    @Test
+    void theInternalSummary_tellsWhoOwnsTheAccount() throws Exception {
+        UUID accountId = openAccount("100.00");
+
+        mockMvc.perform(get("/internal/accounts/{id}", accountId).header("X-Internal-Auth", "test-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(accountId.toString()))
+                .andExpect(jsonPath("$.ownerId").value(TEST_USER.toString()))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        mockMvc.perform(get("/internal/accounts/{id}", UUID.randomUUID()).header("X-Internal-Auth", "test-secret"))
+                .andExpect(status().isNotFound());
     }
 
     private void assertBalance(UUID accountId, double expected) throws Exception {

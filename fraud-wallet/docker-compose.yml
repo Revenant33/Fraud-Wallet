@@ -64,6 +64,7 @@ services:
       DB_PASSWORD: ${TRANSACTION_DB_PASSWORD}
       # Compose DNS: "account-service" is the other container's name (see ADR 0001).
       ACCOUNTS_BASE_URL: http://account-service:8080
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
     depends_on:
       # Only the database is required. account-service may be down: that is a case the
       # service is built to survive, so we do not make the startup depend on it.

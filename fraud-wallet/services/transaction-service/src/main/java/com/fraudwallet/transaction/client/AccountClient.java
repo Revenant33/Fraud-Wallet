@@ -2,12 +2,15 @@ package com.fraudwallet.transaction.client;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
@@ -52,6 +55,44 @@ public class AccountClient {
 
     public OperationResult credit(UUID accountId, UUID operationId, BigDecimal amount) {
         return execute("credit", accountId, operationId, amount);
+    }
+
+    /**
+     * Who owns this account, and is it usable. Empty if account-service does not know it.
+     * Throws {@link AccountServiceUnavailableException} if we could not find out.
+     */
+    public Optional<AccountSummary> findAccount(UUID accountId) {
+        // Retried like every call, but deliberately NOT counted by the circuit breaker: the breaker
+        // protects the money-moving calls (debit/credit), and read-only lookups must not change
+        // when it opens.
+        Supplier<Optional<AccountSummary>> attempt = () -> fetchAccount(accountId);
+        return Retry.decorateSupplier(retry, attempt).get();
+    }
+
+    private Optional<AccountSummary> fetchAccount(UUID accountId) {
+        try {
+            AccountSummary summary = restClient.get()
+                    .uri("/internal/accounts/{accountId}", accountId)
+                    .retrieve()
+                    .body(AccountSummary.class);
+            if (summary == null) {
+                throw new AccountServiceUnavailableException("account-service sent an empty answer");
+            }
+            return Optional.of(summary);
+        } catch (HttpClientErrorException.NotFound notFound) {
+            return Optional.empty();
+        } catch (HttpClientErrorException clientError) {
+            int value = clientError.getStatusCode().value();
+            if (value == HttpStatus.REQUEST_TIMEOUT.value() || value == HttpStatus.TOO_MANY_REQUESTS.value()) {
+                throw new AccountServiceUnavailableException("account-service answered " + value);
+            }
+            throw new AccountRejectedException("REQUEST_REJECTED");
+        } catch (HttpServerErrorException serverError) {
+            throw new AccountServiceUnavailableException(
+                    "account-service answered " + serverError.getStatusCode().value());
+        } catch (RestClientException e) {
+            throw new AccountServiceUnavailableException("account-service call failed: " + e.getClass().getSimpleName(), e);
+        }
     }
 
     private OperationResult execute(String direction, UUID accountId, UUID operationId, BigDecimal amount) {

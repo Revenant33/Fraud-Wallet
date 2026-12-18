@@ -58,4 +58,21 @@ class GatewayAuthFilterTest {
         assertThat(response.getStatus()).isEqualTo(200);
         assertThat(chain.getRequest()).isNotNull();
     }
+
+    @Test
+    void internalRequests_needTheSecret_butNoUserId() throws Exception {
+        MockHttpServletRequest ok = new MockHttpServletRequest("GET", "/internal/accounts/x");
+        ok.addHeader("X-Internal-Auth", "s3cret");
+        MockFilterChain okChain = new MockFilterChain();
+        MockHttpServletResponse okResponse = new MockHttpServletResponse();
+        filter.doFilter(ok, okResponse, okChain);
+        assertThat(okChain.getRequest()).isNotNull();
+
+        MockHttpServletRequest bad = new MockHttpServletRequest("GET", "/internal/accounts/x");
+        MockFilterChain badChain = new MockFilterChain();
+        MockHttpServletResponse badResponse = new MockHttpServletResponse();
+        filter.doFilter(bad, badResponse, badChain);
+        assertThat(badResponse.getStatus()).isEqualTo(401);
+        assertThat(badChain.getRequest()).isNull();
+    }
 }

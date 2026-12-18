@@ -1,0 +1,62 @@
+{
+  "realm": "fraud-wallet",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "accessTokenLifespan": 300,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      { "name": "customer", "description": "A bank customer" },
+      { "name": "analyst", "description": "Reviews suspicious transfers" },
+      { "name": "admin", "description": "Manages rules and thresholds" }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "fraud-wallet-web",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": ["http://localhost:5173/*"],
+      "webOrigins": ["http://localhost:5173"],
+      "attributes": { "pkce.code.challenge.method": "S256" }
+    }
+  ],
+  "users": [
+    {
+      "id": "11111111-1111-1111-1111-111111111111",
+      "username": "alice",
+      "email": "alice@example.test",
+      "firstName": "Alice",
+      "lastName": "Martin",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "alice123", "temporary": false }],
+      "realmRoles": ["customer"]
+    },
+    {
+      "id": "22222222-2222-2222-2222-222222222222",
+      "username": "bob",
+      "email": "bob@example.test",
+      "firstName": "Bob",
+      "lastName": "Durand",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "bob12345", "temporary": false }],
+      "realmRoles": ["customer"]
+    },
+    {
+      "id": "33333333-3333-3333-3333-333333333333",
+      "username": "analyst1",
+      "email": "analyst1@example.test",
+      "firstName": "Ana",
+      "lastName": "Lyst",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "analyst123", "temporary": false }],
+      "realmRoles": ["analyst"]
+    }
+  ]
+}

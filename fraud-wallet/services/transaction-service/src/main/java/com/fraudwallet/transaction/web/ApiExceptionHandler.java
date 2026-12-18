@@ -18,6 +18,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import com.fraudwallet.transaction.client.AccountServiceUnavailableException;
+import com.fraudwallet.transaction.domain.AccountAccessDeniedException;
 import com.fraudwallet.transaction.domain.BusinessRuleException;
 import com.fraudwallet.transaction.domain.InvalidTransferException;
 import com.fraudwallet.transaction.domain.TransferNotFoundException;
@@ -48,6 +50,25 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.NOT_FOUND, "No transfer matches the given identifier.");
         problem.setTitle("Transfer not found");
+        return problem;
+    }
+
+    /** The account is not the caller's, or does not exist: the same 404 for both. */
+    @ExceptionHandler(AccountAccessDeniedException.class)
+    public ProblemDetail handleAccountAccessDenied(AccountAccessDeniedException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.NOT_FOUND, "No account matches the given identifier.");
+        problem.setTitle("Account not found");
+        return problem;
+    }
+
+    /** We could not check who owns the account. Refusing is the safe answer; retrying is fine. */
+    @ExceptionHandler(AccountServiceUnavailableException.class)
+    public ProblemDetail handleCannotVerify(AccountServiceUnavailableException ex) {
+        log.warn("Could not verify account ownership: {}", ex.getMessage());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.SERVICE_UNAVAILABLE, "The request could not be verified right now. Try again shortly.");
+        problem.setTitle("Temporarily unavailable");
         return problem;
     }
 

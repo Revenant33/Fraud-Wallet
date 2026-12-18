@@ -6,6 +6,9 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -70,6 +73,15 @@ public final class FakeAccountService implements AutoCloseable {
     private final List<RecordedCall> calls = new CopyOnWriteArrayList<>();
     private volatile Function<RecordedCall, FakeResponse> behaviour = ALWAYS_SUCCEED;
 
+    /** The user the fake treats as the owner of any account nobody registered (null: unknown accounts are 404). */
+    public static final UUID TEST_USER = UUID.fromString("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+
+    // Ownership lookups (GET /internal/accounts/{id}) are answered separately and are NOT recorded
+    // in calls(), so tests that count debit/credit calls are not disturbed.
+    private final Map<UUID, UUID> owners = new ConcurrentHashMap<>();
+    private volatile UUID defaultOwner = TEST_USER;
+    private volatile int lookupFailureStatus = 0;
+
     public FakeAccountService() {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -99,10 +111,28 @@ public final class FakeAccountService implements AutoCloseable {
         behave(call -> response);
     }
 
-    /** Back to "everything succeeds", and forget the recorded calls. */
+    /** Back to "everything succeeds", and forget the recorded calls and ownership settings. */
     public void reset() {
         behaviour = ALWAYS_SUCCEED;
         calls.clear();
+        owners.clear();
+        defaultOwner = TEST_USER;
+        lookupFailureStatus = 0;
+    }
+
+    /** Declare who owns an account. */
+    public void registerOwner(UUID accountId, UUID ownerId) {
+        owners.put(accountId, ownerId);
+    }
+
+    /** Owner of every account not registered; null means such accounts do not exist (404). */
+    public void defaultOwner(UUID ownerId) {
+        this.defaultOwner = ownerId;
+    }
+
+    /** Make ownership lookups fail with this HTTP status (0 = work normally). */
+    public void failLookups(int status) {
+        this.lookupFailureStatus = status;
     }
 
     public List<RecordedCall> calls() {
@@ -118,6 +148,10 @@ public final class FakeAccountService implements AutoCloseable {
     private void handle(HttpExchange exchange) throws IOException {
         try (exchange) {
             String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            if (isOwnershipLookup(exchange)) {
+                answerLookup(exchange);
+                return;
+            }
             RecordedCall call = new RecordedCall(exchange.getRequestURI().getPath(), body);
             calls.add(call);
 
@@ -134,6 +168,27 @@ public final class FakeAccountService implements AutoCloseable {
             }
         } catch (IOException clientGaveUp) {
             // The client may already have timed out and closed the connection. That is expected.
+        }
+    }
+
+    private static boolean isOwnershipLookup(HttpExchange exchange) {
+        String[] parts = exchange.getRequestURI().getPath().split("/"); // "", internal, accounts, {id}
+        return "GET".equals(exchange.getRequestMethod()) && parts.length == 4 && "accounts".equals(parts[2]);
+    }
+
+    private void answerLookup(HttpExchange exchange) throws IOException {
+        String idText = exchange.getRequestURI().getPath().split("/")[3];
+        UUID id = UUID.fromString(idText);
+        UUID owner = owners.getOrDefault(id, defaultOwner);
+        int status = lookupFailureStatus != 0 ? lookupFailureStatus : (owner == null ? 404 : 200);
+        String json = status == 200
+                ? "{\"id\":\"" + id + "\",\"ownerId\":\"" + owner + "\",\"status\":\"ACTIVE\"}"
+                : "{}";
+        byte[] payload = json.getBytes(StandardCharsets.UTF_8);
+        exchange.getResponseHeaders().add("Content-Type", "application/json");
+        exchange.sendResponseHeaders(status, payload.length);
+        try (OutputStream out = exchange.getResponseBody()) {
+            out.write(payload);
         }
     }
 

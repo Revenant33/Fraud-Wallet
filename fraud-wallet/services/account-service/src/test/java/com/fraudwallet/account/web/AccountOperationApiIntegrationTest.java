@@ -27,6 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -206,9 +207,9 @@ class AccountOperationApiIntegrationTest {
     // ---- helpers -------------------------------------------------------------------------
 
     private UUID openAccount(String deposit) throws Exception {
-        MvcResult result = mockMvc.perform(post("/api/accounts")
+        MvcResult result = mockMvc.perform(asTestUser(post("/api/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"ownerId\": \"" + UUID.randomUUID() + "\", \"initialDeposit\": " + deposit + "}"))
+                        .content("{\"initialDeposit\": " + deposit + "}")))
                 .andExpect(status().isCreated())
                 .andReturn();
         String id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -217,13 +218,51 @@ class AccountOperationApiIntegrationTest {
 
     private ResultActions move(String direction, UUID accountId, UUID operationId, String amount) throws Exception {
         return mockMvc.perform(post("/internal/accounts/{accountId}/{direction}", accountId, direction)
+                .header("X-Internal-Auth", "test-secret") // what transaction-service sends
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"operationId\": \"" + operationId + "\", \"amount\": " + amount + "}"));
     }
 
+    @Test
+    void internalEndpoints_refuseCallsWithoutTheSecret() throws Exception {
+        UUID accountId = openAccount("100.00");
+
+        mockMvc.perform(post("/internal/accounts/{id}/debit", accountId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"operationId\": \"" + UUID.randomUUID() + "\", \"amount\": 10.00}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/internal/accounts/{id}", accountId)
+                        .header("X-Internal-Auth", "wrong"))
+                .andExpect(status().isUnauthorized());
+        assertBalance(accountId, 100.00); // nothing moved
+    }
+
+    @Test
+    void theInternalSummary_tellsWhoOwnsTheAccount() throws Exception {
+        UUID accountId = openAccount("100.00");
+
+        mockMvc.perform(get("/internal/accounts/{id}", accountId).header("X-Internal-Auth", "test-secret"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(accountId.toString()))
+                .andExpect(jsonPath("$.ownerId").value(TEST_USER.toString()))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+        mockMvc.perform(get("/internal/accounts/{id}", UUID.randomUUID()).header("X-Internal-Auth", "test-secret"))
+                .andExpect(status().isNotFound());
+    }
+
     private void assertBalance(UUID accountId, double expected) throws Exception {
-        mockMvc.perform(get("/api/accounts/{id}", accountId))
+        mockMvc.perform(asTestUser(get("/api/accounts/{id}", accountId)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.balance").value(expected));
+    }
+
+    /** Every account of these tests belongs to one user; the headers are what the API gateway adds. */
+    private static final UUID TEST_USER = UUID.randomUUID();
+
+    private static MockHttpServletRequestBuilder asTestUser(MockHttpServletRequestBuilder request) {
+        return request
+                .header("X-Internal-Auth", "test-secret") // same value as src/test/resources/application.properties
+                .header("X-User-Id", TEST_USER.toString())
+                .header("X-User-Roles", "customer");
     }
 }

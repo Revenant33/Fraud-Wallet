@@ -33,8 +33,12 @@ public class AccountClientConfig {
     @Bean
     public RestClient accountsRestClient(@Value("${accounts.base-url}") String baseUrl,
                                          @Value("${accounts.connect-timeout-ms}") long connectTimeoutMs,
-                                         @Value("${accounts.read-timeout-ms}") long readTimeoutMs) {
-        return buildRestClient(baseUrl, connectTimeoutMs, readTimeoutMs);
+                                         @Value("${accounts.read-timeout-ms}") long readTimeoutMs,
+                                         @Value("${internal.shared-secret}") String internalSecret) {
+        // Every call to account-service proves it comes from inside the platform.
+        return buildRestClient(baseUrl, connectTimeoutMs, readTimeoutMs).mutate()
+                .defaultHeader("X-Internal-Auth", internalSecret)
+                .build();
     }
 
     @Bean

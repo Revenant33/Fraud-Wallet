@@ -1,3 +1,5 @@
+internal:
+  shared-secret: ${INTERNAL_SHARED_SECRET}
 spring:
   application:
     name: account-service

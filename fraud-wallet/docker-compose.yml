@@ -38,6 +38,7 @@ services:
       DB_URL: jdbc:postgresql://postgres:5432/account_db
       DB_USER: account_svc
       DB_PASSWORD: ${ACCOUNT_DB_PASSWORD}
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
     depends_on:
       postgres:
         condition: service_healthy
@@ -63,6 +64,7 @@ services:
       DB_PASSWORD: ${TRANSACTION_DB_PASSWORD}
       # Compose DNS: "account-service" is the other container's name (see ADR 0001).
       ACCOUNTS_BASE_URL: http://account-service:8080
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
     depends_on:
       # Only the database is required. account-service may be down: that is a case the
       # service is built to survive, so we do not make the startup depend on it.
@@ -79,7 +81,26 @@ services:
     networks:
       - backend
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0.7
+    container_name: fw-keycloak
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      # Fixes the address that goes into the token's "iss" (issuer) field. Without this the
+      # issuer would depend on which address the client used, and validation would break.
+      KC_HOSTNAME: http://localhost:8180
+    volumes:
+      - ./infra/keycloak/realm-fraud-wallet.json:/opt/keycloak/data/import/realm-fraud-wallet.json:ro
+    ports:
+      - "127.0.0.1:8180:8080"
+    networks:
+      - backend
+
   api-gateway:
+
     build:
       context: ./services/api-gateway
     container_name: fw-api-gateway
@@ -88,6 +109,8 @@ services:
       # Container DNS names, same idea as ACCOUNTS_BASE_URL in transaction-service.
       ACCOUNTS_URL: http://account-service:8080
       TRANSACTIONS_URL: http://transaction-service:8080
+      JWT_JWK_SET_URI: http://keycloak:8080/realms/fraud-wallet/protocol/openid-connect/certs
+      INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
     depends_on:
       account-service:
         condition: service_healthy

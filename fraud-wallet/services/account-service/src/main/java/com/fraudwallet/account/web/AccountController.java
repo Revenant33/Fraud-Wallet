@@ -8,19 +8,24 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import com.fraudwallet.account.domain.Account;
+import com.fraudwallet.account.security.CallerIdentity;
+import com.fraudwallet.account.security.GatewayAuthFilter;
 import com.fraudwallet.account.service.AccountService;
 
 import jakarta.validation.Valid;
 
 /**
  * HTTP layer only: parse and validate the request, call the service, shape the response.
+ * Every endpoint acts on behalf of the logged-in user (the caller), never on an id the
+ * client chooses: the owner of a new account is the caller, and the caller can only see
+ * their own accounts.
  */
 @RestController
 @RequestMapping("/api/accounts")
@@ -33,8 +38,10 @@ public class AccountController {
     }
 
     @PostMapping
-    public ResponseEntity<AccountResponse> create(@Valid @RequestBody CreateAccountRequest request) {
-        Account account = accountService.create(request.ownerId(), request.initialDeposit());
+    public ResponseEntity<AccountResponse> create(
+            @RequestAttribute(GatewayAuthFilter.CALLER_ATTRIBUTE) CallerIdentity caller,
+            @Valid @RequestBody CreateAccountRequest request) {
+        Account account = accountService.create(caller.userId(), request.initialDeposit());
 
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
@@ -45,13 +52,16 @@ public class AccountController {
     }
 
     @GetMapping("/{id}")
-    public AccountResponse get(@PathVariable("id") UUID id) {
-        return AccountResponse.from(accountService.get(id));
+    public AccountResponse get(@PathVariable("id") UUID id,
+                               @RequestAttribute(GatewayAuthFilter.CALLER_ATTRIBUTE) CallerIdentity caller) {
+        return AccountResponse.from(accountService.getForOwner(id, caller.userId()));
     }
 
+    /** The caller's own accounts. There is no way to ask for someone else's. */
     @GetMapping
-    public List<AccountResponse> listByOwner(@RequestParam("ownerId") UUID ownerId) {
-        return accountService.listByOwner(ownerId).stream()
+    public List<AccountResponse> listMine(
+            @RequestAttribute(GatewayAuthFilter.CALLER_ATTRIBUTE) CallerIdentity caller) {
+        return accountService.listByOwner(caller.userId()).stream()
                 .map(AccountResponse::from)
                 .toList();
     }

@@ -1,6 +1,6 @@
 # Fraud Wallet: project context for AI agents and new contributors
 
-Give this file to your AI assistant at the start of a session. It explains the domain, the design, the conventions and exactly where the project stands. Last updated: 2026-12-14. If you change the project, update the "Current status" section.
+Give this file to your AI assistant at the start of a session. It explains the domain, the design, the conventions and exactly where the project stands. Last updated: 2026-12-18. If you change the project, update the "Current status" section.
 
 ---
 
@@ -44,17 +44,18 @@ Out of scope (state this in the report): real KYC / identity verification, real 
 ## 4. Architecture
 
 ```
-Client -> api-gateway (only public entry, 127.0.0.1:8080) -> services (private Docker network)
+Client -> Keycloak (login, gets a JWT)
+Client -> api-gateway (only public entry, 127.0.0.1:8080; checks the JWT) -> services (private Docker network)
 ```
 
 | Service | Role | Status |
 |---|---|---|
-| account-service | Customers, accounts, balances, idempotent debit/credit | Done |
-| transaction-service | Transfers, idempotency, resumable saga, resilience, recovery job, history | Done |
-| api-gateway | Spring Cloud Gateway: single entry, routing, request id | Done (JWT validation and rate limiting come in phase 3) |
+| account-service | Customers, accounts, balances, idempotent debit/credit; owner-only access | Done |
+| transaction-service | Transfers, idempotency, resumable saga, resilience, recovery job, history; owner checks | Done |
+| api-gateway | Spring Cloud Gateway: single entry, JWT validation, identity headers, rate limiting, request id | Done |
 | fraud-service | Fast rules check (`/check`), transfer history table, event receiver, model call, cases, review queue | Planned (phase 4) |
 | model-service (Python, FastAPI + ONNX) | `/score`: model score and reasons | Planned (AI track) |
-| Keycloak | Identity (OAuth2/OIDC, JWT, roles) | Planned (phase 3) |
+| Keycloak | Identity (OAuth2/OIDC, JWT, roles), realm imported from `infra/keycloak/realm-fraud-wallet.json` | Done (dev mode, port 8180 on 127.0.0.1) |
 | React frontend | Minimal customer app and analyst queue | Planned (last week) |
 
 Cut from the original plan because of the deadline (list them as future work in the report): Kafka (replaced by an outbox and HTTP poller), a separate notification-service (alerts become rows or log lines in fraud-service), Prometheus and Grafana (health endpoints and logs only), the model retraining loop (described, built only if there is slack), balance-based model features, multi-instance recovery.
@@ -67,6 +68,9 @@ Key decisions (details in `docs/adr/`):
 - **Resilience4j, programmatic**: timeouts, retry, circuit breaker around `account-service` calls.
 - **The transfer orchestrator is deliberately not `@Transactional`**: it must not hold a DB connection open during network calls. Each step saves its own state, so an interrupted transfer can be resumed.
 - **Hybrid fraud detection** (ADR 0005): rules-only check before the transfer with a short timeout (on timeout the transfer is allowed and marked unchecked); the model scores after completion through an outbox and an HTTP poller. The model service is never on the transfer's critical path.
+- **Authentication and identity propagation** (phase 3): Keycloak realm `fraud-wallet` with roles `customer`, `analyst`, `admin`. The gateway validates the JWT (signature, issuer, expiry), deletes any identity headers sent by the client, then adds `X-User-Id` (the token's `sub`), `X-User-Roles` and `X-Internal-Auth` (a shared secret from `INTERNAL_SHARED_SECRET` in `.env`). Services do not validate JWTs; they trust those headers only if `X-Internal-Auth` matches the secret (constant-time compare), otherwise 401. `/internal/**` also needs the secret, and transaction-service sends it on its calls to account-service. The owner of an account is always the caller, never a request field.
+- **Ownership** (phase 3): another user's account or transfer answers 404, the same as "does not exist". transaction-service asks account-service (`GET /internal/accounts/{id}`) who owns the source account, and remembers owners in a small in-memory cache (owners never change), so known accounts still work, and transfers still resume, while account-service is down; an account never seen before gets a 503 during an outage. Idempotency keys are private per user (stored as SHA-256 of user id and key).
+- **Rate limiting** (phase 3): in the gateway, in memory, per user: 120 requests per minute, and 10 transfer creations per minute; past that, 429 with `Retry-After`.
 - **Model features v1 use history only** (current transfer plus the user's past transfers held by fraud-service; no balance). See `docs/ml/AI_GUIDE.md`.
 
 ## 5. Tech stack and conventions
@@ -81,7 +85,7 @@ Key decisions (details in `docs/adr/`):
 - CI (GitHub Actions): gitleaks secret scan, compose validation, build and test matrix over the services. Verify that `api-gateway` is in the matrix of `.github/workflows/ci.yml` and in `.github/dependabot.yml`. Dependabot is enabled.
 - Project method: Scrum allégé (weekly sprints, GitHub Project board, short written retrospective) with XP practices (tests, CI, small increments, code review once two people work).
 
-## 6. Current status (2026-12-14)
+## 6. Current status (2026-12-18)
 
 | Phase | Content | State |
 |---|---|---|
@@ -91,8 +95,8 @@ Key decisions (details in `docs/adr/`):
 | 2b | transaction-service: timeouts, retry, circuit breaker, resumable transfers | Done |
 | 2c | api-gateway as the only public entry, side ports closed | Done |
 | Cleanups | Actuator limited to `health`; gateway context test; request id filter; automatic recovery of stuck transfers; paginated transfer history | Done, merged |
-| 3 | Keycloak, JWT at the gateway, ownership checks, protect `/internal/**`, rate limiting, self-attack tests | **Next (week 1)** |
-| 4 | fraud-service (rules, `/check`, history table, outbox poller, cases, review queue), `UNDER_REVIEW` state | Planned (week 2) |
+| 3 | Keycloak, JWT at the gateway, ownership checks, protect `/internal/**`, rate limiting, self-attack log | Done (`docs/security/self-attack-log.md`) |
+| 4 | fraud-service (rules, `/check`, history table, outbox poller, cases, review queue), `UNDER_REVIEW` state | **Next (week 2)** |
 | 5 | AI track: simulator, features, model, ONNX, FastAPI | Planned, runs in parallel with 3 and 4 |
 | 6 | Integration, fail-safe tests, CI image scan, full compose, deployment | Planned (week 3) |
 | 7 | Minimal frontend, demo script, report | Planned (week 4) |
@@ -110,18 +114,27 @@ The learning branch `lab/transaction-service` is paused and is not part of the d
 
 ### Implemented APIs
 
-Everything is reached through the gateway at `http://localhost:8080` (bound to 127.0.0.1). The services' own ports are not published on the host.
+Everything is reached through the gateway at `http://localhost:8080` (bound to 127.0.0.1) and needs a valid `Authorization: Bearer <token>`, otherwise 401. The services' own ports are not published on the host.
+
+Get a token (Git Bash). Test users: alice (`alice123`, id `11111111-...`), bob (`bob12345`, id `22222222-...`), analyst1 (`analyst123`). Tokens last about 5 minutes.
+
+```bash
+gettoken() { curl -s -X POST http://localhost:8180/realms/fraud-wallet/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=fraud-wallet-web -d username=$1 -d password=$2 \
+  | sed 's/.*"access_token":"\([^"]*\)".*/\1/'; }
+TA=$(gettoken alice alice123)
+```
 
 account-service (routed as `/api/accounts/**`):
-- `POST /api/accounts` (body `{ownerId, initialDeposit?}`), `GET /api/accounts/{id}`, `GET /api/accounts?ownerId=`
-- Not routed by the gateway, reachable only inside the Docker network: `POST /internal/accounts/{accountId}/debit` and `/credit` with body `{operationId, amount}`. Idempotent: the same `operationId` returns the stored result with `replayed: true`; reusing it with different data is a 409. Refunds are allowed on FROZEN accounts; credit is refused only on CLOSED.
+- `POST /api/accounts` (body `{initialDeposit?}`; the owner is the caller, and an `ownerId` in the body is a 400), `GET /api/accounts/{id}` (404 if it is not yours), `GET /api/accounts` (the caller's accounts).
+- Not routed by the gateway, reachable only inside the Docker network and only with the shared secret: `GET /internal/accounts/{id}` (id, ownerId, status), and `POST /internal/accounts/{accountId}/debit` and `/credit` with body `{operationId, amount}`. Idempotent: the same `operationId` returns the stored result with `replayed: true`; reusing it with different data is a 409. Refunds are allowed on FROZEN accounts; credit is refused only on CLOSED.
 
 transaction-service (routed as `/api/transfers/**`):
-- `POST /api/transfers` with header `Idempotency-Key` and body `{fromAccountId, toAccountId, amount}`. 201 new, 200 replay. Same key with a different body is 409.
-- `GET /api/transfers/{id}`
-- `GET /api/transfers?accountId=&page=0&size=20`: transfers where the account is sender or receiver, newest first. Response `{content, page, size, totalElements, totalPages}`. The size is capped at 100.
+- `POST /api/transfers` with header `Idempotency-Key` and body `{fromAccountId, toAccountId, amount}`. The caller must own the source account (otherwise 404). 201 new, 200 replay. Same key with a different body is 409. An overdraft is stored as a transfer with status `FAILED` and `failureCode` `INSUFFICIENT_FUNDS` (HTTP 201). 503 if ownership cannot be checked.
+- `GET /api/transfers/{id}`: visible to the owner of the sending or the receiving account.
+- `GET /api/transfers?accountId=&page=0&size=20`: the caller must own the account. Transfers where it is sender or receiver, newest first. Response `{content, page, size, totalElements, totalPages}`. The size is capped at 100.
 
-Gateway: adds an `X-Request-Id` header (a fresh UUID) to every routed request and response. It is not applied to the gateway's own actuator endpoints.
+Gateway: adds an `X-Request-Id` header (a fresh UUID) to every routed request and response. It is not applied to the gateway's own actuator endpoints. Returns 429 when a rate limit is exceeded.
 
 ### Transfer state machine
 
@@ -142,12 +155,13 @@ PENDING --debit ok--> DEBITED --credit ok--> COMPLETED
 
 Connect timeout 1 s, read timeout 2 s, 3 attempts with exponential backoff starting at 200 ms (only for unavailable/unknown outcomes), circuit breaker: sliding window 10 calls, minimum 5, opens at 50 percent failures, stays open 10 s, then half-open with 2 test calls. Rejections (4xx) are never retried and do not trip the breaker.
 
-## 7. Known limitations (to be attacked and fixed in phase 3, or stated in the report)
+## 7. Known limitations (state them in the report)
 
-- No authentication or authorization yet.
-- `ownerId` and `accountId` are trusted from the request: anyone can list any owner's accounts or any account's transfer history (IDOR). Phase 3 takes the owner from the token.
-- `initialDeposit` on account creation mints money.
-- `/internal/**` is not routed by the gateway but is open to any container on the Docker network.
+- **Shared secret**: services trust the identity headers because they carry `X-Internal-Auth`. If the secret leaks, identities can be forged by anyone who can reach a service inside the network. The stronger design is for every service to validate the JWT itself (future work).
+- Rate limits are in memory and per gateway instance; several gateways would need a shared store such as Redis.
+- Keycloak runs in `start-dev` mode (no HTTPS, embedded database): fine for the demo, not for production. Tokens cannot be revoked before they expire (about 5 minutes).
+- `initialDeposit` on account creation mints money (demo convenience).
+- The owner cache in transaction-service is per instance and in memory. After a restart, a transfer from an account not yet seen during an outage is refused with 503.
 - No fraud check yet.
 - A refund rejected on a closed account stays `REFUNDING` and needs a human; nothing alerts anyone.
 - The recovery job is designed for one instance of transaction-service.
@@ -171,7 +185,7 @@ Full step-by-step guide for the AI track: `docs/ml/AI_GUIDE.md`. The contract be
 
 ## 9. Security plan (summary)
 
-Keycloak (OAuth2/OIDC, short-lived JWT, RBAC), ownership checks on every endpoint (derive the owner from the token), only the gateway public, rate limiting at the gateway, strict CORS, input validation and parameterized queries, secrets only in environment/Docker secrets with gitleaks in CI, non-root minimal containers plus image scans, label submission restricted to trusted roles. Every defence is verified by attacking it ourselves and documented as threat, attack tried, defence, result (manual IDOR, replay, brute-force and injection attempts). Priorities if time runs short: Keycloak (or the JWT fallback) and ownership checks, input validation, secrets out of code, CI scans.
+Implemented in phase 3: Keycloak (OAuth2/OIDC, short-lived JWT, roles), ownership checks (the owner comes from the token), only the gateway public, locked `/internal/**`, rate limiting at the gateway. Still to do: strict CORS, input validation and parameterized queries, secrets only in environment/Docker secrets with gitleaks in CI, non-root minimal containers plus image scans, label submission restricted to trusted roles. Every defence is verified by attacking it ourselves and documented as threat, attack tried, defence, result (manual IDOR, replay, brute-force and injection attempts). Priorities if time runs short: input validation, secrets out of code, CI image scans.
 
 ## 10. Suggested split between two people
 
@@ -188,22 +202,23 @@ Agree API contracts (endpoints and JSON shapes) in `docs/` before two people bui
 Requirements: Docker Desktop (running), JDK 21+, Maven.
 
 ```bash
-cp .env.example .env            # then set all passwords
-docker compose up -d --build    # postgres, account-service, transaction-service, api-gateway
+cp .env.example .env            # then set all passwords, and INTERNAL_SHARED_SECRET (openssl rand -hex 32)
+docker compose up -d --build    # postgres, keycloak, account-service, transaction-service, api-gateway
 docker compose ps               # wait for "healthy"
 cd services/account-service && mvn verify
 cd services/transaction-service && mvn verify   # needs Docker for Testcontainers
 cd services/api-gateway && mvn verify
 ```
 
-Quick check (Git Bash), through the gateway only:
+Quick check (Git Bash), through the gateway only (see section 6 for `gettoken`):
 
 ```bash
-curl -s -X POST http://localhost:8080/api/accounts -H "Content-Type: application/json" \
-  -d '{"ownerId":"11111111-1111-1111-1111-111111111111","initialDeposit":100.00}'
+TA=$(gettoken alice alice123)
+curl -s -X POST http://localhost:8080/api/accounts -H "Authorization: Bearer $TA" \
+  -H "Content-Type: application/json" -d '{"initialDeposit":100.00}'
 ```
 
-Resilience exercise: make a transfer, `docker compose stop account-service`, send a transfer (it stays `PENDING`), `docker compose start account-service`, wait about a minute **without resending anything**, and the recovery job completes it. Balances change only once.
+Resilience exercise: make one transfer between the two accounts first (this lets transaction-service remember who owns them), then `docker compose stop account-service`, send another transfer (it stays `PENDING`), `docker compose start account-service`, wait about a minute **without resending anything**, and the recovery job completes it. Balances change only once.
 
 On Windows, use Git Bash for the `curl` examples, not PowerShell. If Testcontainers fails with an API-version error, the surefire `api.version=1.44` setting or a `.docker-java.properties` file fixes it.
 
@@ -211,6 +226,7 @@ On Windows, use Git Bash for the `curl` examples, not PowerShell. If Testcontain
 
 - `README.md` (root) and each service's `README.md`
 - `docs/adr/0001` to `0005` (decisions and reasons; 0005 is the hybrid fraud design)
+- `docs/security/self-attack-log.md` (what we tried against our own system, and what stopped it)
 - `docs/ml/AI_GUIDE.md` (the AI track, step by step)
 - `docs/bug-log.md` (problems met and how they were fixed)
 - `CONTRIBUTING.md` (workflow and definition of done)

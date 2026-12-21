@@ -4,13 +4,13 @@ A mini online-banking platform whose core is **fraud detection on transfers**.
 Spring Boot microservices, Keycloak security, a trained fraud model, Docker, CI/CD.
 End-of-year project, built by a two-person team.
 
-> Status: **Phase 3 next (security).** The accounts, the transfer saga and the API gateway are done.
+> Status: **Phase 4 next (fraud-service).** Accounts, the transfer saga, the gateway and the security layer (Keycloak, JWT, ownership checks, rate limiting) are done.
 > See [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md) for the full picture and `docs/adr/` for the decisions.
 
 ## How it works
 
 ```
-Client -> api-gateway (the only published port) -> account-service, transaction-service
+Client -> Keycloak (login) / api-gateway (the only service port, checks the token) -> account-service, transaction-service
                                                         |
                                               PostgreSQL (one database per service)
 ```
@@ -46,26 +46,30 @@ fraud-wallet/
 Requirements: Docker Desktop (running). JDK 21+ and Maven only to run the tests.
 
 ```bash
-cp .env.example .env            # then edit the passwords
-docker compose up -d --build    # postgres, account-service, transaction-service, api-gateway
+cp .env.example .env            # then edit the passwords; set INTERNAL_SHARED_SECRET with: openssl rand -hex 32
+docker compose up -d --build    # postgres, keycloak, account-service, transaction-service, api-gateway
 docker compose ps               # wait until everything shows "healthy"
 ```
 
-Only the gateway is reachable from your machine, on `http://localhost:8080`. The services and the
-database are on a private Docker network.
-
-Create an account through the gateway (use Git Bash on Windows, not PowerShell):
+Only the gateway (`http://localhost:8080`) and Keycloak (`http://localhost:8180`) are reachable from your
+machine. Every API call needs a login token. Get one and create an account (Git Bash on Windows, not PowerShell;
+test users: alice / alice123, bob / bob12345):
 
 ```bash
-curl -s -X POST http://localhost:8080/api/accounts -H "Content-Type: application/json" \
-  -d '{"ownerId":"11111111-1111-1111-1111-111111111111","initialDeposit":100.00}'
+TA=$(curl -s -X POST http://localhost:8180/realms/fraud-wallet/protocol/openid-connect/token \
+  -d grant_type=password -d client_id=fraud-wallet-web -d username=alice -d password=alice123 \
+  | sed 's/.*"access_token":"\([^"]*\)".*/\1/')
+curl -s -X POST http://localhost:8080/api/accounts -H "Authorization: Bearer $TA" \
+  -H "Content-Type: application/json" -d '{"initialDeposit":100.00}'
 ```
+
+Tokens last about 5 minutes; fetch a new one when you get a 401.
 
 Main endpoints (all through the gateway):
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /api/accounts`, `GET /api/accounts/{id}`, `GET /api/accounts?ownerId=` | accounts |
+| `POST /api/accounts`, `GET /api/accounts/{id}`, `GET /api/accounts` | your accounts (the owner is the logged-in user) |
 | `POST /api/transfers` (header `Idempotency-Key`) | create a transfer |
 | `GET /api/transfers/{id}` | one transfer |
 | `GET /api/transfers?accountId=&page=&size=` | transfer history, newest first, paginated |
@@ -98,8 +102,8 @@ definition of done for each change.
 | 0 | Repo, Compose + PostgreSQL, CI | Done |
 | 1 | account-service | Done |
 | 2 | Idempotent debit/credit, transaction-service, gateway, recovery job | Done |
-| 3 | Keycloak, JWT, ownership checks, self-attack | Next |
-| 4 | fraud-service: rules, outbox, review queue | Planned |
+| 3 | Keycloak, JWT, ownership checks, rate limiting, self-attack log | Done |
+| 4 | fraud-service: rules, outbox, review queue | Next |
 | 5 | AI: simulator, model, model-service (parallel track) | Planned |
 | 6 | Integration, CI image scan, deployment | Planned |
 | 7 | Minimal frontend, demo, report | Planned |

@@ -44,6 +44,10 @@ import com.fraudwallet.transaction.domain.TransferStatus;
  * The fraud check comes first and runs once per transfer: its result is stored, so a resumed
  * transfer is not checked again. If fraud-service cannot answer quickly, the transfer goes ahead
  * marked UNCHECKED (ADR 0005): a problem there must never stop money from moving.
+ *
+ * When a transfer completes, it is saved together with an outbox event for fraud-service (see
+ * OutboxCompletionRecorder); a poller delivers the events later, so fraud-service being down never
+ * affects a transfer.
  */
 @Service
 public class TransferService {
@@ -53,6 +57,7 @@ public class TransferService {
     private final TransferRepository transfers;
     private final AccountClient accounts;
     private final FraudChecker fraud;
+    private final CompletionRecorder recorder;
     private final Clock clock;
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -67,14 +72,21 @@ public class TransferService {
     }
 
     @Autowired
-    public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock, FraudChecker fraud) {
+    public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock, FraudChecker fraud,
+                           CompletionRecorder recorder) {
         this.transfers = transfers;
         this.accounts = accounts;
         this.clock = clock;
         this.fraud = fraud;
+        this.recorder = recorder;
     }
 
-    /** Without a fraud check: every transfer is allowed. Kept for tests that are not about fraud. */
+    /** Without the outbox: a completed transfer is simply saved. Kept for tests that are not about events. */
+    public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock, FraudChecker fraud) {
+        this(transfers, accounts, clock, fraud, transfers::save);
+    }
+
+    /** Without a fraud check or the outbox: every transfer is allowed. Kept for tests that are not about fraud. */
     public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock) {
         this(transfers, accounts, clock, (from, to, amount) -> Optional.of(FraudVerdict.ALLOW));
     }
@@ -188,7 +200,8 @@ public class TransferService {
             return transfers.save(transfer);
         }
         transfer.markCompleted(clock.instant());
-        return transfers.save(transfer);
+        // Saved together with its outbox event, in one database transaction.
+        return recorder.saveCompleted(transfer);
     }
 
     private Transfer refundStep(Transfer transfer) {

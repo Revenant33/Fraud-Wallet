@@ -10,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestClient;
 
 import com.fraudwallet.transaction.client.FraudClient;
+import com.fraudwallet.transaction.client.FraudEventsClient;
 
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
@@ -55,5 +56,19 @@ public class FraudClientConfig {
     public FraudClient fraudClient(RestClient fraudRestClient, CircuitBreaker fraudCircuitBreaker,
                                    @Value("${fraud.enabled:true}") boolean enabled) {
         return new FraudClient(fraudRestClient, fraudCircuitBreaker, enabled);
+    }
+
+    /** A separate client for the outbox events: nobody is waiting on these, so the timeouts are more generous. */
+    @Bean
+    public RestClient fraudEventsRestClient(@Value("${fraud.base-url:http://fraud-service:8080}") String baseUrl,
+                                            @Value("${internal.shared-secret}") String internalSecret) {
+        return AccountClientConfig.buildRestClient(baseUrl, 1000, 2000).mutate()
+                .defaultHeader("X-Internal-Auth", internalSecret)
+                .build();
+    }
+
+    @Bean
+    public FraudEventsClient fraudEventsClient(RestClient fraudEventsRestClient) {
+        return new FraudEventsClient(fraudEventsRestClient);
     }
 }

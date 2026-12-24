@@ -1,0 +1,48 @@
+spring:
+  application:
+    name: fraud-service
+
+  datasource:
+    # Defaults match the Compose PostgreSQL published on your own machine.
+    # Inside Docker Compose, DB_URL is overridden to point at the "postgres" container.
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/fraud_db}
+    username: ${DB_USER:fraud_svc}
+    # No default on purpose: the service refuses to start without a password.
+    password: ${DB_PASSWORD}
+
+  jpa:
+    # Flyway owns the schema; Hibernate must never create or alter tables.
+    hibernate:
+      ddl-auto: none
+    # Do not keep a database session open while rendering the HTTP response.
+    open-in-view: false
+
+  jackson:
+    deserialization:
+      # Reject unexpected JSON fields (mass-assignment defence): a client cannot
+      # smuggle in a "balance" or "status" the API never declared.
+      fail-on-unknown-properties: true
+
+server:
+  port: 8080
+  error:
+    # Never leak internals in error responses.
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+    include-exception: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+# Shared secret that proves a call comes from the gateway or another platform service.
+# No default on purpose: the service refuses to start without it (fail closed).
+internal:
+  shared-secret: ${INTERNAL_SHARED_SECRET}

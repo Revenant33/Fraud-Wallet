@@ -4,6 +4,14 @@
 # can connect. The service ports are commented out , the gateway took place.
 
 services:
+  model-service:
+    build:
+      context: ./ml/model-service
+    container_name: fw-model-service
+    restart: unless-stopped
+    networks:
+      - backend
+
   postgres:
     image: postgres:16-alpine
     container_name: fw-postgres

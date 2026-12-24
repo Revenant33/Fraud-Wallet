@@ -30,6 +30,10 @@ public final class FakeFraudService implements AutoCloseable {
     private volatile String body = "{\"decision\":\"ALLOW\",\"rules\":[]}";
     private volatile long delayMs = 0;
 
+    // Events delivered by the outbox poller (POST /internal/events/transfer-completed).
+    private final List<String> events = new CopyOnWriteArrayList<>();
+    private volatile int eventStatus = 200;
+
     public FakeFraudService() {
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -57,6 +61,19 @@ public final class FakeFraudService implements AutoCloseable {
                 // The caller timed out and closed the connection: that is exactly what some tests want.
             }
         });
+        server.createContext("/internal/events/transfer-completed", exchange -> {
+            String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+            int answer = eventStatus;
+            if (answer < 300) {
+                events.add(requestBody);
+            }
+            byte[] payload = "{}".getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(answer, payload.length);
+            try (OutputStream out = exchange.getResponseBody()) {
+                out.write(payload);
+            }
+        });
         server.setExecutor(executor);
         server.start();
     }
@@ -82,10 +99,22 @@ public final class FakeFraudService implements AutoCloseable {
         this.delayMs = millis;
     }
 
+    /** Answer the event endpoint with this HTTP status (2xx means the event was accepted and is recorded). */
+    public void answerEvents(int status) {
+        this.eventStatus = status;
+    }
+
+    /** The bodies of the events accepted so far. */
+    public List<String> events() {
+        return events;
+    }
+
     public void reset() {
         answer("ALLOW");
         delayMs = 0;
         received.clear();
+        events.clear();
+        eventStatus = 200;
     }
 
     public List<Received> received() {

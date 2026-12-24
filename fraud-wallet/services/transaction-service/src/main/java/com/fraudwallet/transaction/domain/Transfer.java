@@ -26,6 +26,9 @@ public class Transfer {
 
     private static final int MAX_ERROR_LENGTH = 500;
 
+    /** Failure code of a transfer refused by the fraud check. */
+    public static final String FRAUD_BLOCKED = "FRAUD_BLOCKED";
+
     @Id
     private UUID id;
 
@@ -47,6 +50,11 @@ public class Transfer {
 
     @Column(name = "failure_code", length = 64)
     private String failureCode;
+
+    /** What the fast fraud check said. Null until the check has run. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "fraud_check", length = 16)
+    private FraudCheck fraudCheck;
 
     @Column(name = "last_error", length = MAX_ERROR_LENGTH)
     private String lastError;
@@ -146,6 +154,37 @@ public class Transfer {
     }
 
     /**
+     * The fast fraud check ran and the transfer may go ahead (ALLOW), or the check could not be
+     * done (UNCHECKED). Remembered, so a resumed transfer is not checked a second time.
+     */
+    public void recordFraudCheck(FraudCheck result, Instant now) {
+        requireStatus(TransferStatus.PENDING, "checked");
+        if (result != FraudCheck.ALLOW && result != FraudCheck.UNCHECKED) {
+            throw new IllegalArgumentException("Use markUnderReview or markBlockedByFraud for " + result);
+        }
+        if (this.fraudCheck != null) {
+            throw new IllegalStateException("Transfer was already checked: " + fraudCheck);
+        }
+        this.fraudCheck = result;
+        this.updatedAt = now;
+    }
+
+    /** The fraud check wants a human to look at it. No money has moved. */
+    public void markUnderReview(Instant now) {
+        requireStatus(TransferStatus.PENDING, "put under review");
+        this.fraudCheck = FraudCheck.HOLD;
+        moveTo(TransferStatus.UNDER_REVIEW, now);
+    }
+
+    /** The fraud check refused the transfer. No money has moved. Final. */
+    public void markBlockedByFraud(Instant now) {
+        requireStatus(TransferStatus.PENDING, "blocked");
+        this.fraudCheck = FraudCheck.BLOCK;
+        this.failureCode = FRAUD_BLOCKED;
+        moveTo(TransferStatus.FAILED, now);
+    }
+
+    /**
      * Something technical went wrong (timeout, service down). The state does not change, so
      * the transfer can be resumed later; we only note what happened.
      */
@@ -193,6 +232,10 @@ public class Transfer {
 
     public TransferStatus getStatus() {
         return status;
+    }
+
+    public FraudCheck getFraudCheck() {
+        return fraudCheck;
     }
 
     public String getFailureCode() {

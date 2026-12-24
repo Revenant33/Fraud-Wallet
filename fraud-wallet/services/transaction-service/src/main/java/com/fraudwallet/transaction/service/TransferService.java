@@ -2,10 +2,12 @@ package com.fraudwallet.transaction.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -16,6 +18,9 @@ import org.springframework.stereotype.Service;
 import com.fraudwallet.transaction.client.AccountClient;
 import com.fraudwallet.transaction.client.AccountRejectedException;
 import com.fraudwallet.transaction.client.AccountServiceUnavailableException;
+import com.fraudwallet.transaction.client.FraudChecker;
+import com.fraudwallet.transaction.client.FraudVerdict;
+import com.fraudwallet.transaction.domain.FraudCheck;
 import com.fraudwallet.transaction.domain.IdempotencyKeyReusedException;
 import com.fraudwallet.transaction.domain.Transfer;
 import com.fraudwallet.transaction.domain.TransferNotFoundException;
@@ -23,8 +28,8 @@ import com.fraudwallet.transaction.domain.TransferRepository;
 import com.fraudwallet.transaction.domain.TransferStatus;
 
 /**
- * Runs a transfer: debit the source, credit the destination, give the money back if the
- * credit is refused.
+ * Runs a transfer: fast fraud check, debit the source, credit the destination, give the money
+ * back if the credit is refused.
  *
  * Deliberately NOT @Transactional. Each step does a network call, and holding a database
  * transaction open while waiting for another service would tie up a connection for as long as
@@ -35,6 +40,10 @@ import com.fraudwallet.transaction.domain.TransferStatus;
  * state, and leave the transfer in flight. Sending the same request again resumes it from
  * where it stopped. Because operation ids are derived from the transfer id, resuming never
  * moves money twice.
+ *
+ * The fraud check comes first and runs once per transfer: its result is stored, so a resumed
+ * transfer is not checked again. If fraud-service cannot answer quickly, the transfer goes ahead
+ * marked UNCHECKED (ADR 0005): a problem there must never stop money from moving.
  */
 @Service
 public class TransferService {
@@ -43,6 +52,7 @@ public class TransferService {
 
     private final TransferRepository transfers;
     private final AccountClient accounts;
+    private final FraudChecker fraud;
     private final Clock clock;
     private static final int MAX_PAGE_SIZE = 100;
 
@@ -56,10 +66,17 @@ public class TransferService {
         return transfers.findByFromAccountIdOrToAccountId(accountId, accountId, pageable);
     }
 
-    public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock) {
+    @Autowired
+    public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock, FraudChecker fraud) {
         this.transfers = transfers;
         this.accounts = accounts;
         this.clock = clock;
+        this.fraud = fraud;
+    }
+
+    /** Without a fraud check: every transfer is allowed. Kept for tests that are not about fraud. */
+    public TransferService(TransferRepository transfers, AccountClient accounts, Clock clock) {
+        this(transfers, accounts, clock, (from, to, amount) -> Optional.of(FraudVerdict.ALLOW));
     }
 
     /**
@@ -94,15 +111,22 @@ public class TransferService {
         }
         return new TransferOutcome(process(existing), false);
     }
+
     /** Used by the recovery job: moves a stuck transfer forward. */
     public Transfer resumeStuck(Transfer transfer) {
         return process(transfer);
     }
 
-    /** Moves the transfer forward as far as possible. Each step saves its own result. */
+    /**
+     * Moves the transfer forward as far as possible. Each step saves its own result.
+     * A transfer UNDER_REVIEW matches none of the steps: it waits for an analyst.
+     */
     private Transfer process(Transfer transfer) {
         Transfer current = transfer;
         try {
+            if (current.getStatus() == TransferStatus.PENDING && current.getFraudCheck() == null) {
+                current = fraudStep(current);
+            }
             if (current.getStatus() == TransferStatus.PENDING) {
                 current = debitStep(current);
             }
@@ -119,6 +143,29 @@ public class TransferService {
             current.recordAttemptFailure(unknownOutcome.getMessage(), clock.instant());
             return transfers.save(current);
         }
+    }
+
+    /** The fast fraud check. It either lets the transfer go on, holds it, or refuses it. No money has moved yet. */
+    private Transfer fraudStep(Transfer transfer) {
+        Optional<FraudVerdict> verdict = fraud.check(transfer.getFromAccountId(), transfer.getToAccountId(),
+                transfer.getAmount());
+        if (verdict.isEmpty()) {
+            log.warn("Transfer {} goes ahead UNCHECKED: the fraud check could not answer", transfer.getId());
+            transfer.recordFraudCheck(FraudCheck.UNCHECKED, clock.instant());
+        } else {
+            switch (verdict.get()) {
+                case ALLOW -> transfer.recordFraudCheck(FraudCheck.ALLOW, clock.instant());
+                case HOLD -> {
+                    log.info("Transfer {} held for review", transfer.getId());
+                    transfer.markUnderReview(clock.instant());
+                }
+                case BLOCK -> {
+                    log.info("Transfer {} blocked by the fraud check", transfer.getId());
+                    transfer.markBlockedByFraud(clock.instant());
+                }
+            }
+        }
+        return transfers.save(transfer);
     }
 
     private Transfer debitStep(Transfer transfer) {

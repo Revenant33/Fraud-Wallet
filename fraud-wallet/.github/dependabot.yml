@@ -32,6 +32,26 @@ updates:
     schedule:
       interval: weekly
 
+  - package-ecosystem: maven
+    directory: /services/fraud-service
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /services/fraud-service
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: pip
+    directory: /ml/model-service
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: docker
+    directory: /ml/model-service
+    schedule:
+      interval: weekly
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

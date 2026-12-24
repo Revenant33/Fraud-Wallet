@@ -67,6 +67,8 @@ Rules:
 
 ## 3. Feature definitions (v1: history only, no balance)
 
+In this contract the **sender** and the **recipient** are the source and destination **account ids** of the transfer (fraud-service has no other notion of a user), so a customer with two accounts has two separate histories.
+
 Let `t` be the timestamp of the transfer being scored (UTC). The **history** is the transfers fraud-service has
 already stored, **strictly before `t`** (a transfer with the same timestamp as `t`, or later, is ignored; the
 transfer being scored is never part of its own history). Only completed transfers are stored.

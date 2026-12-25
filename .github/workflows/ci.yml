@@ -26,6 +26,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Check compose syntax with the example env
+        working-directory: fraud-wallet
         run: docker compose --env-file .env.example config --quiet
 
   build-and-test:
@@ -42,11 +43,11 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-          cache-dependency-path: services/${{ matrix.service }}/pom.xml
+          cache-dependency-path: fraud-wallet/services/${{ matrix.service }}/pom.xml
       # Unit tests plus the integration tests (Testcontainers starts PostgreSQL in Docker,
       # which is preinstalled on GitHub's Ubuntu runners).
       - name: Build and run tests
-        working-directory: services/${{ matrix.service }}
+        working-directory: fraud-wallet/services/${{ matrix.service }}
         run: mvn -B verify
 
   # Added in later phases:

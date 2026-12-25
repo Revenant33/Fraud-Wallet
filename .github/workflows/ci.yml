@@ -49,6 +49,20 @@ jobs:
       - name: Build and run tests
         working-directory: fraud-wallet/services/${{ matrix.service }}
         run: mvn -B verify
+      # Show the line coverage on the run's summary page.
+      - name: Coverage summary
+        working-directory: fraud-wallet/services/${{ matrix.service }}
+        run: |
+          awk -F, 'NR>1 {missed+=$8; covered+=$9}
+                   END {printf "### ${{ matrix.service }}: %.1f%% line coverage\n", 100*covered/(missed+covered)}' \
+            target/site/jacoco/jacoco.csv >> "$GITHUB_STEP_SUMMARY"
+      # Keep the full HTML report as a downloadable file.
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.service }}
+          path: fraud-wallet/services/${{ matrix.service }}/target/site/jacoco
+          if-no-files-found: error
 
   # Added in later phases:
   #   dependency-scan  (OWASP Dependency-Check)

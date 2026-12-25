@@ -3,52 +3,52 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directory: /services/account-service
+    directory: /fraud-wallet/services/account-service
     schedule:
       interval: weekly
 
   - package-ecosystem: docker
-    directory: /services/account-service
+    directory: /fraud-wallet/services/account-service
     schedule:
       interval: weekly
 
   - package-ecosystem: maven
-    directory: /services/transaction-service
+    directory: /fraud-wallet/services/transaction-service
     schedule:
       interval: weekly
 
   - package-ecosystem: docker
-    directory: /services/transaction-service
+    directory: /fraud-wallet/services/transaction-service
     schedule:
       interval: weekly
 
   - package-ecosystem: maven
-    directory: /services/api-gateway
+    directory: /fraud-wallet/services/api-gateway
     schedule:
       interval: weekly
 
   - package-ecosystem: docker
-    directory: /services/api-gateway
+    directory: /fraud-wallet/services/api-gateway
     schedule:
       interval: weekly
 
   - package-ecosystem: maven
-    directory: /services/fraud-service
+    directory: /fraud-wallet/services/fraud-service
     schedule:
       interval: weekly
 
   - package-ecosystem: docker
-    directory: /services/fraud-service
+    directory: /fraud-wallet/services/fraud-service
     schedule:
       interval: weekly
 
   - package-ecosystem: pip
-    directory: /ml/model-service
+    directory: /fraud-wallet/ml/model-service
     schedule:
       interval: weekly
 
   - package-ecosystem: docker
-    directory: /ml/model-service
+    directory: /fraud-wallet/ml/model-service
     schedule:
       interval: weekly
 

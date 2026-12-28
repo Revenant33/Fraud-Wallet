@@ -19,6 +19,8 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Security fix: newer than the Tomcat bundled with Spring Boot 3.5.7. -->
+        <tomcat.version>10.1.63</tomcat.version>
         <resilience4j.version>2.2.0</resilience4j.version>
     </properties>
 

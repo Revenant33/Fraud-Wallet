@@ -89,7 +89,61 @@ jobs:
           -Dsonar.projectKey=${{ matrix.sonar-key }}
           -Dsonar.qualitygate.wait=true
 
-  # Added in later phases:
-  #   dependency-scan  (OWASP Dependency-Check)
-  #   image-scan       (Trivy)
-  #   publish          (container registry)
+  image:
+    name: Image (${{ matrix.service }})
+    # Only build images once the checks and tests above have passed.
+    needs: [secret-scan, compose-validate, build-and-test]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # allows pushing to GitHub's container registry (ghcr.io)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: account-service
+            context: fraud-wallet/services/account-service
+          - service: transaction-service
+            context: fraud-wallet/services/transaction-service
+          - service: api-gateway
+            context: fraud-wallet/services/api-gateway
+          - service: fraud-service
+            context: fraud-wallet/services/fraud-service
+          - service: model-service
+            context: fraud-wallet/ml/model-service
+    env:
+      IMAGE: ghcr.io/revenant33/fraud-wallet/${{ matrix.service }}
+      VERSION: 1.0.${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: >
+          docker build --pull
+          --label org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          --label org.opencontainers.image.revision=${{ github.sha }}
+          -t "$IMAGE:$VERSION" ${{ matrix.context }}
+
+      # Scans the OS packages and libraries inside the image. A CRITICAL flaw that has
+      # a fix available fails the job, so the image is never published.
+      # Pinned to a commit: this action's version tags were hijacked in March 2026.
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ env.VERSION }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+          # Accepted risks, each with a reason and an expiry date.
+          trivyignores: .trivyignore
+
+      # Pull requests are only built and scanned. Publishing happens on main.
+      - name: Publish image
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push "$IMAGE:$VERSION"
+          docker tag "$IMAGE:$VERSION" "$IMAGE:sha-${GITHUB_SHA::7}"
+          docker push "$IMAGE:sha-${GITHUB_SHA::7}"

@@ -8,3 +8,6 @@ CVE-2026-47884 exp:2027-07-15
 CVE-2026-47890 exp:2027-07-15
 # Server-Sent Events in functional web endpoints. We send no Server-Sent Events.
 CVE-2026-59313 exp:2027-07-15
+# Header check bypass in WebFlux functional endpoints deployed with DispatcherServlet.
+# The gateway runs on Netty (no DispatcherServlet) and defines no functional endpoints.
+CVE-2026-47892 exp:2027-07-15

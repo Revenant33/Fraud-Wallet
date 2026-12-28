@@ -134,6 +134,8 @@ jobs:
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
+          # Accepted risks, each with a reason and an expiry date.
+          trivyignores: .trivyignore
 
       # Pull requests are only built and scanned. Publishing happens on main.
       - name: Publish image

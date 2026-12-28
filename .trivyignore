@@ -1,0 +1,10 @@
+# Accepted risks. Each entry expires, and the pipeline fails again after that date.
+# Spring Framework 6.2.12: the only open-source fix listed is in 7.0.9, which means
+# moving to Spring Boot 4 (a major upgrade). Our code does not use the affected features.
+
+# XsltView path handling. We render no views and have no XsltView.
+CVE-2026-47884 exp:2027-07-15
+# Server-Sent Events with view fragments. We send no Server-Sent Events.
+CVE-2026-47890 exp:2027-07-15
+# Server-Sent Events in functional web endpoints. We send no Server-Sent Events.
+CVE-2026-59313 exp:2027-07-15

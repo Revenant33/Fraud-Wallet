@@ -36,8 +36,20 @@ jobs:
       fail-fast: false
       matrix:
         service: [account-service, transaction-service, api-gateway, fraud-service]
+        # Each service has its own project on SonarQube Cloud.
+        include:
+          - service: account-service
+            sonar-key: revenant33_Fraud-Wallet_acount-service
+          - service: transaction-service
+            sonar-key: revenant33_Fraud-Wallet_transaction-service
+          - service: api-gateway
+            sonar-key: revenant33_Fraud-Wallet_api-gateway
+          - service: fraud-service
+            sonar-key: revenant33_Fraud-Wallet-fraud-service
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # Sonar needs the full history to tell new code from old
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -63,6 +75,19 @@ jobs:
           name: coverage-${{ matrix.service }}
           path: fraud-wallet/services/${{ matrix.service }}/target/site/jacoco
           if-no-files-found: error
+      # Code quality analysis. The job fails if the quality gate fails.
+      # Dependabot pull requests cannot read secrets, so they skip this step.
+      - name: SonarQube Cloud analysis
+        if: github.actor != 'dependabot[bot]'
+        working-directory: fraud-wallet/services/${{ matrix.service }}
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        run: >
+          mvn -B org.sonarsource.scanner.maven:sonar-maven-plugin:5.7.0.6970:sonar
+          -Dsonar.host.url=https://sonarcloud.io
+          -Dsonar.organization=revenant33
+          -Dsonar.projectKey=${{ matrix.sonar-key }}
+          -Dsonar.qualitygate.wait=true
 
   # Added in later phases:
   #   dependency-scan  (OWASP Dependency-Check)

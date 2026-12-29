@@ -99,6 +99,7 @@ jobs:
       packages: write # allows pushing to GitHub's container registry (ghcr.io)
     strategy:
       fail-fast: false
+      max-parallel: 2 # fewer simultaneous downloads from Maven Central
       matrix:
         include:
           - service: account-service
@@ -117,12 +118,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Maven Central sometimes answers "429 Too Many Requests", so try up to 3 times.
+      # Libraries already downloaded stay cached between attempts.
       - name: Build image
-        run: >
-          docker build --pull
-          --label org.opencontainers.image.source=https://github.com/${{ github.repository }}
-          --label org.opencontainers.image.revision=${{ github.sha }}
-          -t "$IMAGE:$VERSION" ${{ matrix.context }}
+        run: |
+          for attempt in 1 2 3; do
+            docker build --pull \
+              --label org.opencontainers.image.source=https://github.com/${{ github.repository }} \
+              --label org.opencontainers.image.revision=${{ github.sha }} \
+              -t "$IMAGE:$VERSION" ${{ matrix.context }} && exit 0
+            echo "Build attempt $attempt failed."
+            if [ "$attempt" -lt 3 ]; then sleep $((attempt * 60)); fi
+          done
+          exit 1
 
       # Scans the OS packages and libraries inside the image. A CRITICAL flaw that has
       # a fix available fails the job, so the image is never published.

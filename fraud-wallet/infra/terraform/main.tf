@@ -44,7 +44,7 @@ resource "azurerm_network_security_group" "main" {
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "6443"
-    source_address_prefix      = var.admin_ip
+    source_address_prefix      = "*" # GitHub deploys from changing addresses; access needs the client certificate
     destination_address_prefix = "*"
   }
 

@@ -1,0 +1,36 @@
+name: Rollback
+# Run by hand: Actions > Rollback > Run workflow. Returns to the previous version.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        type: choice
+        options: [staging, prod]
+        required: true
+permissions:
+  contents: read
+jobs:
+  rollback:
+    name: Roll back ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment == 'prod' && 'production' || 'staging' }}
+    timeout-minutes: 5
+    steps:
+      - name: Connect to the cluster
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          echo "$KUBECONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Return every service to its previous version
+        env:
+          NS: ${{ inputs.environment }}
+        run: |
+          for d in account-service transaction-service fraud-service model-service api-gateway; do
+            kubectl -n "$NS" rollout undo "deployment/$d"
+          done
+          for d in account-service transaction-service fraud-service model-service api-gateway; do
+            kubectl -n "$NS" rollout status "deployment/$d" --timeout=240s
+          done
+          kubectl -n "$NS" get deployments -o wide

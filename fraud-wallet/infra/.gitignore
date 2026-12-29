@@ -1,0 +1,4 @@
+# Never commit keys, kubeconfig or Terraform state.
+.keys/
+.terraform/
+*.tfstate*

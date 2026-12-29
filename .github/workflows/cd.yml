@@ -1,0 +1,64 @@
+name: CD
+on:
+  workflow_run:
+    workflows: [CI]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: read
+concurrency:
+  group: cd
+jobs:
+  staging:
+    name: Deploy to staging
+    # Only after CI succeeded on a push to main.
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-latest
+    environment: staging
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Connect to the cluster
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          echo "$KUBECONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Deploy the images built from this commit
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash fraud-wallet/k8s/deploy.sh staging "sha-${SHA::7}"
+      - name: Smoke test (the gateway must answer, and refuse anonymous calls)
+        run: |
+          IP=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}' | sed -E 's#https://(.*):6443#\1#')
+          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-delay 5 -H "Host: staging.localhost" "http://$IP/api/accounts")
+          echo "HTTP $code"; test "$code" = 401
+
+  # The "production" environment waits for your approval before this job starts.
+  prod:
+    name: Deploy to prod
+    needs: staging
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+      - name: Connect to the cluster
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          echo "$KUBECONFIG_B64" | base64 -d > "$RUNNER_TEMP/kubeconfig"
+          chmod 600 "$RUNNER_TEMP/kubeconfig"
+          echo "KUBECONFIG=$RUNNER_TEMP/kubeconfig" >> "$GITHUB_ENV"
+      - name: Deploy the images built from this commit
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: bash fraud-wallet/k8s/deploy.sh prod "sha-${SHA::7}"
+      - name: Smoke test (the gateway must answer, and refuse anonymous calls)
+        run: |
+          IP=$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}' | sed -E 's#https://(.*):6443#\1#')
+          code=$(curl -s -o /dev/null -w '%{http_code}' --retry 10 --retry-delay 5 -H "Host: prod.localhost" "http://$IP/api/accounts")
+          echo "HTTP $code"; test "$code" = 401

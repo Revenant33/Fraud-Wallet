@@ -1,0 +1,62 @@
+# Configures the VM. Idempotent: a second run reports changed=0.
+- name: Prepare the Kubernetes node
+  hosts: all
+  gather_facts: false
+  become: true
+  vars:
+    data_disk: /dev/disk/azure/scsi1/lun0
+    k3s_version: v1.35.5+k3s1
+  tasks:
+    - name: Wait until the VM accepts SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Format the data disk (only if it has no filesystem yet)
+      community.general.filesystem:
+        fstype: ext4
+        dev: "{{ data_disk }}"
+
+    - name: Mount the data disk where k3s keeps its data
+      ansible.posix.mount:
+        path: /var/lib/rancher
+        src: "{{ data_disk }}"
+        fstype: ext4
+        opts: defaults,nofail
+        state: mounted
+
+    - name: Download the k3s installer
+      ansible.builtin.get_url:
+        url: https://get.k3s.io
+        dest: /usr/local/src/install-k3s.sh
+        mode: "0755"
+        force: false
+
+    - name: Install k3s (lightweight Kubernetes)
+      ansible.builtin.command: /usr/local/src/install-k3s.sh
+      args:
+        creates: /usr/local/bin/k3s
+      environment:
+        INSTALL_K3S_VERSION: "{{ k3s_version }}"
+        INSTALL_K3S_EXEC: "server --tls-san {{ inventory_hostname }}"
+
+    - name: Wait for the node to be ready
+      ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout=30s
+      register: node
+      until: node.rc == 0
+      retries: 10
+      delay: 10
+      changed_when: false
+
+    - name: Read the cluster access file
+      ansible.builtin.slurp:
+        src: /etc/rancher/k3s/k3s.yaml
+      register: kubeconfig
+      no_log: true
+
+    - name: Save it on your computer, pointing at the VM's public address
+      ansible.builtin.copy:
+        content: "{{ kubeconfig.content | b64decode | replace('127.0.0.1', inventory_hostname) }}"
+        dest: /work/.keys/kubeconfig
+      delegate_to: localhost
+      become: false
+      no_log: true

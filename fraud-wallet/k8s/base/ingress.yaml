@@ -8,7 +8,7 @@ spec:
     - host: app.localhost
       http:
         paths:
-          - path: /
+          - path: /api
             pathType: Prefix
             backend:
               service:

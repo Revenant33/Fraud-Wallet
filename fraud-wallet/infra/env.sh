@@ -56,4 +56,5 @@ echo "==> Deploy the application"
 export KUBECONFIG="$(cygpath -w "$PWD/infra/.keys/kubeconfig" 2>/dev/null || echo "$PWD/infra/.keys/kubeconfig")"
 bash k8s/up.sh staging
 bash k8s/up.sh prod
+bash k8s/monitoring/up.sh
 echo "==> Done. VM address: $IP"

@@ -1,0 +1,11 @@
+# Non-secret settings. Passwords are NOT here: see k8s/up.sh.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: app-config
+data:
+  ACCOUNTS_URL: http://account-service:8080
+  ACCOUNTS_BASE_URL: http://account-service:8080
+  TRANSACTIONS_URL: http://transaction-service:8080
+  JWT_JWK_SET_URI: http://keycloak:8080/realms/fraud-wallet/protocol/openid-connect/certs
+  JWT_ISSUER_URI: http://localhost:8180/realms/fraud-wallet

@@ -1,0 +1,7 @@
+# Alerts are shown in the Alertmanager web page. No e-mail or chat account is needed.
+route:
+  receiver: ui
+  group_by: [alertname, namespace]
+  group_wait: 10s
+receivers:
+  - name: ui

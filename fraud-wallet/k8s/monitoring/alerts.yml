@@ -1,0 +1,34 @@
+groups:
+  - name: fraud-wallet
+    rules:
+      - alert: ServiceDown
+        expr: up{job="availability"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.app }} is down in {{ $labels.namespace }}" }
+      - alert: HighErrorRate
+        expr: |
+          sum by (namespace, app) (rate(http_server_requests_seconds_count{job="app",status=~"5.."}[1m]))
+            / sum by (namespace, app) (rate(http_server_requests_seconds_count{job="app",uri!~"/actuator.*"}[1m])) > 0.05
+        for: 1m
+        labels: { severity: critical }
+        annotations: { summary: "More than 5% of requests fail on {{ $labels.app }} ({{ $labels.namespace }})" }
+      - alert: TrafficSpike
+        expr: sum by (namespace) (rate(http_server_requests_seconds_count{job="app",app="api-gateway",uri!~"/actuator.*"}[1m])) > 3
+        for: 1m
+        labels: { severity: warning }
+        annotations: { summary: "Unusual traffic on the {{ $labels.namespace }} gateway" }
+      - alert: HighLatency
+        expr: |
+          histogram_quantile(0.95, sum by (namespace, app, le)
+            (rate(http_server_requests_seconds_bucket{job="app",uri!~"/actuator.*"}[2m]))) > 0.3
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "95% of requests take over 300 ms on {{ $labels.app }} ({{ $labels.namespace }})" }
+      - alert: HighMemory
+        expr: |
+          container_memory_working_set_bytes{container!="",namespace=~"staging|prod"}
+            / (container_spec_memory_limit_bytes{container!="",namespace=~"staging|prod"} > 0) > 0.9
+        for: 2m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.pod }} is close to its memory limit" }

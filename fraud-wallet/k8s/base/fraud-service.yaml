@@ -9,6 +9,9 @@ spec:
   template:
     metadata:
       labels: { app: fraud-service }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -22,6 +25,8 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
           env:
+            - name: SPRING_APPLICATION_JSON
+              valueFrom: { configMapKeyRef: { name: app-config, key: SPRING_APPLICATION_JSON } }
             - name: DB_URL
               value: jdbc:postgresql://postgres:5432/fraud_db
             - name: DB_USER

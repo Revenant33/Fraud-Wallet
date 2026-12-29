@@ -8,6 +8,9 @@ spec:
   template:
     metadata:
       labels: { app: api-gateway }
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/path: /actuator/prometheus
     spec:
       enableServiceLinks: false
       automountServiceAccountToken: false
@@ -21,6 +24,8 @@ spec:
             allowPrivilegeEscalation: false
             capabilities: { drop: [ALL] }
           env:
+            - name: SPRING_APPLICATION_JSON
+              valueFrom: { configMapKeyRef: { name: app-config, key: SPRING_APPLICATION_JSON } }
             - name: INTERNAL_SHARED_SECRET
               valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_SHARED_SECRET } }
             - name: ACCOUNTS_URL

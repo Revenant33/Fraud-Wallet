@@ -1,0 +1,21 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: staging
+resources:
+  - ../../base
+patches:
+  - target: { kind: Ingress, name: gateway }
+    patch: |-
+      - { op: replace, path: /spec/rules/0/host, value: staging.localhost }
+# Which image version this environment runs. Deploying and rolling back change these.
+images:
+  - name: ghcr.io/revenant33/fraud-wallet/account-service
+    newTag: sha-dbd8609
+  - name: ghcr.io/revenant33/fraud-wallet/transaction-service
+    newTag: sha-dbd8609
+  - name: ghcr.io/revenant33/fraud-wallet/fraud-service
+    newTag: sha-dbd8609
+  - name: ghcr.io/revenant33/fraud-wallet/api-gateway
+    newTag: sha-dbd8609
+  - name: ghcr.io/revenant33/fraud-wallet/model-service
+    newTag: sha-dbd8609

@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transaction-service
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: transaction-service }
+  template:
+    metadata:
+      labels: { app: transaction-service }
+    spec:
+      enableServiceLinks: false
+      automountServiceAccountToken: false
+      securityContext: { runAsNonRoot: true, runAsUser: 10001 }
+      containers:
+        - name: transaction-service
+          image: ghcr.io/revenant33/fraud-wallet/transaction-service
+          ports:
+            - containerPort: 8080
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          env:
+            - name: DB_URL
+              value: jdbc:postgresql://postgres:5432/transaction_db
+            - name: DB_USER
+              value: transaction_svc
+            - name: DB_PASSWORD
+              valueFrom: { secretKeyRef: { name: app-secrets, key: TRANSACTION_DB_PASSWORD } }
+            - name: INTERNAL_SHARED_SECRET
+              valueFrom: { secretKeyRef: { name: app-secrets, key: INTERNAL_SHARED_SECRET } }
+            - name: ACCOUNTS_BASE_URL
+              valueFrom: { configMapKeyRef: { name: app-config, key: ACCOUNTS_BASE_URL } }
+          startupProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 5
+            failureThreshold: 48
+          readinessProbe:
+            httpGet: { path: /actuator/health/readiness, port: 8080 }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /actuator/health/liveness, port: 8080 }
+            periodSeconds: 15
+          resources:
+            requests: { cpu: 100m, memory: 320Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: transaction-service
+spec:
+  selector: { app: transaction-service }
+  ports:
+    - port: 8080
+      targetPort: 8080

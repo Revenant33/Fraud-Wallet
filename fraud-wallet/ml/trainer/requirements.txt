@@ -1,0 +1,4 @@
+# Only for TRAINING. The model-service itself needs none of these (it computes scores in plain Python).
+scikit-learn>=1.5
+numpy>=1.26
+pytest>=8.0

@@ -1,0 +1,78 @@
+{
+  "modelVersion": "lr-v1-2026-12-30",
+  "type": "logistic regression on standardised, log-compressed features",
+  "features": [
+    "amount",
+    "amount_vs_user_avg",
+    "tx_count_1h",
+    "tx_count_24h",
+    "amount_sum_24h",
+    "is_new_recipient",
+    "is_first_transfer",
+    "hour_of_day",
+    "recipient_inbound_count_24h"
+  ],
+  "mean": [
+    4.130943613296956,
+    -0.1563385754188384,
+    0.13357224587698857,
+    0.8320763884067028,
+    3.592221055692301,
+    0.502688883011549,
+    0.035264039495724236,
+    0.042493167592347704,
+    1.0412160473713352
+  ],
+  "scale": [
+    0.8733834383936232,
+    0.6468585431742797,
+    0.3602641380889649,
+    0.6095142672453084,
+    2.319491180553886,
+    0.4999927698558846,
+    0.18444643399695623,
+    0.2017114233262754,
+    0.8787288258408723
+  ],
+  "coef": [
+    0.5563079403117703,
+    1.2055697929416205,
+    1.0806526835745973,
+    0.0464540831522229,
+    -0.07470702494611055,
+    0.7853852964541402,
+    -0.31215366180023735,
+    0.608458359625767,
+    -0.5078718793905893
+  ],
+  "intercept": -5.891454794716474,
+  "metrics": {
+    "train_transfers": 11343,
+    "test_transfers": 4950,
+    "train_fraud": 345,
+    "test_fraud": 220,
+    "roc_auc": 0.9488,
+    "average_precision": 0.7412,
+    "benchmark_gradient_boosting_roc_auc": 0.9766,
+    "at_threshold": [
+      {
+        "threshold": 0.5,
+        "flagged": 124,
+        "caught": 112,
+        "false_alarms": 12,
+        "missed": 108,
+        "precision": 0.903,
+        "recall": 0.509
+      },
+      {
+        "threshold": 0.8,
+        "flagged": 92,
+        "caught": 90,
+        "false_alarms": 2,
+        "missed": 130,
+        "precision": 0.978,
+        "recall": 0.409
+      }
+    ]
+  }
+}

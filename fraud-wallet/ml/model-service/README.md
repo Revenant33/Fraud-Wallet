@@ -1,10 +1,11 @@
-# model-service (stub)
+# model-service
 
-A stand-in for the real model service. Same endpoints and JSON as `docs/ml/CONTRACT.md`, but the score comes from a
-hand-written formula, so fraud-service can be built and tested before a trained model exists.
+Scores a transfer from its 9 features. Same endpoints and JSON as `docs/ml/CONTRACT.md`.
 
-When the real model is ready, replace `app/main.py` (load the ONNX model, compute real scores and reasons). Keep the
-endpoints, the strict input checks and the JSON shapes. `modelVersion` must change (the stub reports `stub-0`).
+The model is a logistic regression trained by `ml/trainer/train.py`. Its numbers are in `app/model.json`
+and `app/scoring.py` computes the score in plain Python (no scikit-learn or numpy in this image).
+See `docs/ml/MODEL_CARD.md` for data, results and limits. `modelVersion` (for example `lr-v1-2026-12-30`)
+comes from `model.json`.
 
 Run the tests (no Docker needed):
 
@@ -21,3 +22,5 @@ Run it alone:
 uvicorn app.main:app --port 8000
 curl -s localhost:8000/health
 ```
+
+To use another model file: set `MODEL_PATH`. To retrain: see `ml/trainer/README.md`.

@@ -1,0 +1,243 @@
+
+/* =========================
+   BUTTONS
+========================= */
+
+button {
+  border: none;
+  border-radius: 8px;
+  padding: 11px 18px;
+  background: linear-gradient(135deg, var(--purple), var(--purple-dark));
+  color: white;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+button:not(.logout-button):not(.copy-button):hover {
+  filter: brightness(1.15);
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.secondary-button {
+  background: #292442 !important;
+  color: var(--purple-light) !important;
+  border: 1px solid var(--border-color) !important;
+}
+
+/* =========================
+   INPUTS AND FORMS
+========================= */
+
+input,
+select,
+textarea {
+  background: #151422;
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+}
+
+input:focus,
+select:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--purple);
+  box-shadow: 0 0 0 3px #8b5cf622;
+}
+
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+.form-row {
+  display: flex;
+  gap: 12px;
+}
+
+.form-row input {
+  min-width: 0;
+  flex: 1;
+  padding: 11px;
+}
+
+.create-form {
+  max-width: 500px;
+  margin-top: 20px;
+}
+
+.create-form label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* =========================
+   ALERTS AND EMPTY STATES
+========================= */
+
+.alert {
+  margin-bottom: 20px;
+  padding: 13px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.alert.success {
+  background: #064e3b33;
+  color: var(--success);
+  border: 1px solid #34d39955;
+}
+
+.alert.error {
+  background: #88133733;
+  color: var(--danger);
+  border: 1px solid #fb718555;
+}
+
+.empty-state {
+  padding: 25px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  color: var(--text-muted);
+}
+
+/* =========================
+   LOGIN SCREEN
+========================= */
+
+.login-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+
+  background:
+    radial-gradient(circle at 50% 30%, #482b753d, transparent 45%),
+    var(--bg-main);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 40px;
+
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 16px;
+  color: var(--text-main);
+
+  box-shadow: 0 20px 60px #00000055;
+}
+
+.login-card button {
+  width: 100%;
+  margin-top: 20px;
+}
+
+/* =========================
+   ACCOUNT CARDS
+========================= */
+
+.account-card {
+  padding: 24px;
+
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+
+  color: var(--text-main);
+  transition: 0.2s ease;
+}
+
+.account-card:hover {
+  background: var(--bg-card-hover);
+  border-color: #66509b;
+  transform: translateY(-3px);
+}
+
+.account-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.account-number {
+  margin: 25px 0;
+  color: var(--purple-light);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.balance-label {
+  margin-bottom: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.balance {
+  margin: 0 0 25px;
+  color: white;
+  font-size: 28px;
+}
+
+.balance span {
+  color: var(--purple-light);
+  font-size: 14px;
+}
+
+.status {
+  padding: 5px 9px;
+  border-radius: 20px;
+  background: #292442;
+  color: var(--purple-light);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.account-id {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding-top: 15px;
+
+  border-top: 1px solid var(--border-color);
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.account-id span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.copy-button {
+  padding: 6px 10px;
+  background: #292442;
+  border: 1px solid var(--border-color);
+  color: var(--purple-light);
+  font-size: 11px;
+}
+
+/* =========================
+   RESPONSIVE COMPONENTS
+========================= */
+
+@media (max-width: 600px) {
+  .form-row {
+    flex-direction: column;
+  }
+}

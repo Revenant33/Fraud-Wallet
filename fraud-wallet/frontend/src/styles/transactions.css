@@ -1,0 +1,637 @@
+
+/* =========================
+   TRANSACTION ACCOUNT SELECTOR
+========================= */
+
+.transaction-account-selector {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 22px;
+  margin-bottom: 22px;
+
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+}
+
+.transaction-account-selector > div:first-child {
+  flex: 1;
+  max-width: 450px;
+}
+
+.transaction-account-selector label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.transaction-account-selector select {
+  width: 100%;
+}
+
+.transaction-account-balance {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  text-align: right;
+}
+
+.transaction-account-balance span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.transaction-account-balance strong {
+  color: var(--purple-light);
+  font-size: 17px;
+}
+
+/* =========================
+   TRANSACTION STATISTICS
+========================= */
+
+.transaction-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+
+.transaction-stat {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+}
+
+.stat-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+
+  width: 42px;
+  height: 42px;
+
+  border-radius: 12px;
+  background: #8b5cf622;
+  color: var(--purple-light);
+  font-size: 21px;
+}
+
+.completed-icon {
+  background: #34d39918;
+  color: #34d399;
+}
+
+.pending-icon {
+  background: #fbbf2418;
+  color: #fbbf24;
+}
+
+.transaction-stat p {
+  margin: 0 0 5px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.transaction-stat h3 {
+  margin: 0;
+  font-size: 22px;
+}
+
+/* =========================
+   TRANSACTION SECTION
+========================= */
+
+.transactions-section,
+.transaction-details-panel {
+  padding: 25px;
+
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 15px;
+}
+
+.transactions-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.transactions-heading h3 {
+  margin: 0 0 6px;
+}
+
+.transactions-heading .muted {
+  margin: 0;
+  font-size: 12px;
+}
+
+/* =========================
+   TRANSACTION FILTERS
+========================= */
+
+.transaction-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.transaction-filter {
+  padding: 8px 13px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.transaction-filter:hover,
+.transaction-filter.active {
+  border-color: var(--purple);
+  background: #8b5cf622;
+  color: var(--purple-light);
+}
+
+/* =========================
+   TRANSACTION LIST
+========================= */
+
+.transactions-table {
+  display: flex;
+  flex-direction: column;
+}
+
+.transaction-row {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 17px 5px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.transaction-row:last-child {
+  border-bottom: none;
+}
+
+.transaction-direction-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+
+  width: 42px;
+  height: 42px;
+
+  border-radius: 12px;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.transaction-direction-icon.incoming {
+  background: #34d39918;
+  color: #34d399;
+}
+
+.transaction-direction-icon.outgoing {
+  background: #8b5cf622;
+  color: var(--purple-light);
+}
+
+.transaction-main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.transaction-main strong {
+  color: var(--text-main);
+  font-size: 13px;
+}
+
+.transaction-main span,
+.transaction-main small {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+/* =========================
+   AMOUNTS AND STATUS
+========================= */
+
+.transaction-amount {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+  min-width: 110px;
+}
+
+.transaction-amount > strong {
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.transaction-amount > strong.amount-incoming {
+  color: #34d399;
+}
+
+.transaction-status {
+  display: inline-block;
+  padding: 5px 9px;
+
+  border-radius: 20px;
+
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+
+.transaction-status-completed {
+  background: #34d39918;
+  color: #34d399;
+}
+
+.transaction-status-failed {
+  background: #fb718518;
+  color: #fb7185;
+}
+
+.transaction-status-pending {
+  background: #fbbf2418;
+  color: #fbbf24;
+}
+
+.transaction-status-default {
+  background: #9691aa20;
+  color: var(--text-muted);
+}
+
+/* =========================
+   TRANSACTION DETAILS BUTTON
+========================= */
+
+.transaction-details-button {
+  padding: 8px 12px;
+
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: transparent !important;
+  color: var(--purple-light);
+
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.transaction-details-button:hover {
+  border-color: var(--purple);
+  background: #8b5cf622 !important;
+}
+
+/* =========================
+   EMPTY STATE
+========================= */
+
+.transaction-empty {
+  padding: 40px 15px;
+  text-align: center;
+}
+
+.transaction-empty > span {
+  color: var(--purple-light);
+  font-size: 32px;
+}
+
+.transaction-empty h3 {
+  margin: 10px 0 6px;
+}
+
+.transaction-empty p {
+  font-size: 12px;
+}
+
+
+/* =========================
+   TRANSACTION RECEIPT
+========================= */
+
+.transaction-details-panel {
+  margin-top: 24px;
+  padding: 25px;
+
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 15px;
+}
+
+.receipt-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.receipt-heading h3 {
+  margin: 5px 0 0;
+}
+
+.receipt-summary {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  padding: 30px 15px;
+  margin-bottom: 25px;
+
+  background:
+    radial-gradient(
+      circle at top,
+      #8b5cf626,
+      transparent 70%
+    ),
+    #171626;
+
+  border: 1px solid var(--border-color);
+  border-radius: 13px;
+}
+
+.receipt-direction-icon {
+  display: grid;
+  place-items: center;
+
+  width: 52px;
+  height: 52px;
+  margin-bottom: 12px;
+
+  border-radius: 16px;
+  font-size: 26px;
+  font-weight: 700;
+}
+
+.receipt-direction-icon.incoming {
+  background: #34d39918;
+  color: var(--success);
+}
+
+.receipt-direction-icon.outgoing {
+  background: #8b5cf622;
+  color: var(--purple-light);
+}
+
+.receipt-summary > p {
+  margin: 0 0 10px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.receipt-amount {
+  margin: 0 0 15px;
+  color: var(--text-main);
+  font-size: 32px;
+  text-align: center;
+}
+
+.receipt-amount.incoming {
+  color: var(--success);
+}
+
+.receipt-section {
+  margin-bottom: 22px;
+}
+
+.receipt-section h4 {
+  margin: 0 0 15px;
+  color: var(--text-main);
+  font-size: 14px;
+}
+
+.receipt-details-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.receipt-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 15px;
+
+  background: #171626;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+}
+
+.receipt-detail span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.receipt-detail strong {
+  color: var(--text-main);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.receipt-other-party small {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.receipt-failure {
+  padding: 15px;
+  margin-bottom: 20px;
+
+  background: #fb718510;
+  border: 1px solid #fb718544;
+  border-radius: 10px;
+}
+
+.receipt-failure strong {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.receipt-failure p {
+  margin: 8px 0 0;
+  color: var(--text-main);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.receipt-reference {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+
+  background: #171626;
+  border: 1px dashed #66528e;
+  border-radius: 10px;
+}
+
+.receipt-reference span {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.receipt-reference strong {
+  color: var(--purple-light);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.receipt-footer {
+  margin: 15px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-align: center;
+}
+
+/* =========================
+   RESPONSIVE RECEIPT
+========================= */
+
+@media (max-width: 600px) {
+  .transaction-details-panel {
+    padding: 17px;
+  }
+
+  .receipt-details-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .receipt-heading {
+    align-items: flex-start;
+  }
+
+  .receipt-amount {
+    font-size: 27px;
+  }
+}
+
+
+/* =========================
+   RESPONSIVE TRANSACTIONS
+========================= */
+
+@media (max-width: 750px) {
+  .transaction-stats {
+    grid-template-columns: 1fr;
+  }
+
+  .transaction-account-selector {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .transaction-account-selector > div:first-child {
+    max-width: none;
+  }
+
+  .transaction-account-balance {
+    text-align: left;
+  }
+}
+
+@media (max-width: 600px) {
+  .transactions-section,
+  .transaction-details-panel {
+    padding: 17px;
+  }
+
+  .transaction-row {
+    flex-wrap: wrap;
+  }
+
+  .transaction-main {
+    flex-basis: calc(100% - 65px);
+  }
+
+  .transaction-amount {
+    align-items: flex-start;
+    margin-left: 57px;
+  }
+
+  .transaction-details-button {
+    margin-left: auto;
+  }
+
+  .details-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* =========================
+   RECEIPT MODAL
+========================= */
+
+.receipt-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 24px;
+
+  background: rgba(5, 4, 15, 0.78);
+  backdrop-filter: blur(5px);
+}
+
+.receipt-overlay .transaction-details-panel {
+  width: 100%;
+  max-width: 650px;
+  max-height: 90vh;
+  overflow-y: auto;
+
+  margin: 0;
+
+  background: #1b1a2b;
+  border: 1px solid #49396d;
+  box-shadow: 0 20px 70px rgba(0, 0, 0, 0.55);
+
+  animation: receipt-appear 0.2s ease-out;
+}
+
+@keyframes receipt-appear {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (max-width: 600px) {
+  .receipt-overlay {
+    padding: 12px;
+  }
+
+  .receipt-overlay .transaction-details-panel {
+    max-height: 94vh;
+  }
+}
+

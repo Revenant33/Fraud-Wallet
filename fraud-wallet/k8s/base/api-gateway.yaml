@@ -32,6 +32,8 @@ spec:
               valueFrom: { configMapKeyRef: { name: app-config, key: ACCOUNTS_URL } }
             - name: TRANSACTIONS_URL
               valueFrom: { configMapKeyRef: { name: app-config, key: TRANSACTIONS_URL } }
+            - name: FRAUD_URL
+              valueFrom: { configMapKeyRef: { name: app-config, key: FRAUD_URL } }
             - name: JWT_JWK_SET_URI
               valueFrom: { configMapKeyRef: { name: app-config, key: JWT_JWK_SET_URI } }
             - name: JWT_ISSUER_URI

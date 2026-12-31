@@ -8,4 +8,12 @@ import java.util.UUID;
 public interface FraudChecker {
 
     Optional<FraudVerdict> check(UUID fromAccountId, UUID toAccountId, BigDecimal amount);
+
+    /**
+     * Same question, also telling fraud-service which transfer this is, so that if it holds the
+     * transfer it can open a case for an analyst that points to it. By default the id is ignored.
+     */
+    default Optional<FraudVerdict> check(UUID transferId, UUID fromAccountId, UUID toAccountId, BigDecimal amount) {
+        return check(fromAccountId, toAccountId, amount);
+    }
 }

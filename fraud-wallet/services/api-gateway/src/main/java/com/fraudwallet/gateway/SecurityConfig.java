@@ -38,6 +38,9 @@ public class SecurityConfig {
                         .pathMatchers("/actuator/health", "/actuator/health/**").permitAll()
                         // For Prometheus, inside the cluster. The Ingress only forwards /api.
                         .pathMatchers("/actuator/prometheus").permitAll()
+                        // The analyst's review queue: customers are turned away here (403), and
+                        // fraud-service checks the role again.
+                        .pathMatchers("/api/review/**").hasRole("analyst")
                         .anyExchange().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
                         .jwt(jwt -> jwt.jwtAuthenticationConverter(keycloakRolesConverter())))

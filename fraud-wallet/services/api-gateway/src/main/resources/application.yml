@@ -23,6 +23,10 @@ spring:
               uri: ${ACCOUNTS_URL:http://localhost:8081}
               predicates:
                 - Path=/api/accounts/**
+            - id: review
+              uri: ${FRAUD_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/review/**
             - id: transfers
               uri: ${TRANSACTIONS_URL:http://localhost:8082}
               predicates:

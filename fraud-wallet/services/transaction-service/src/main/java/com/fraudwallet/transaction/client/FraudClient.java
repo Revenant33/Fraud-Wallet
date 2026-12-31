@@ -29,7 +29,7 @@ public class FraudClient implements FraudChecker {
 
     private static final Logger log = LoggerFactory.getLogger(FraudClient.class);
 
-    public record CheckRequest(UUID fromAccountId, UUID toAccountId, BigDecimal amount) {
+    public record CheckRequest(UUID fromAccountId, UUID toAccountId, BigDecimal amount, UUID transferId) {
     }
 
     public record RuleHit(String code, String decision, String message) {
@@ -50,6 +50,11 @@ public class FraudClient implements FraudChecker {
 
     @Override
     public Optional<FraudVerdict> check(UUID fromAccountId, UUID toAccountId, BigDecimal amount) {
+        return check(null, fromAccountId, toAccountId, amount);
+    }
+
+    @Override
+    public Optional<FraudVerdict> check(UUID transferId, UUID fromAccountId, UUID toAccountId, BigDecimal amount) {
         if (!enabled) {
             return Optional.empty();
         }
@@ -57,7 +62,7 @@ public class FraudClient implements FraudChecker {
             Supplier<CheckResponse> call = () -> restClient.post()
                     .uri("/internal/check")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(new CheckRequest(fromAccountId, toAccountId, amount))
+                    .body(new CheckRequest(fromAccountId, toAccountId, amount, transferId))
                     .retrieve()
                     .body(CheckResponse.class);
             CheckResponse response = CircuitBreaker.decorateSupplier(circuitBreaker, call).get();

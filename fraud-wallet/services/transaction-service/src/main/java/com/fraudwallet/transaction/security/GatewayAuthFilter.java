@@ -24,6 +24,9 @@ import jakarta.servlet.http.HttpServletResponse;
  * (proof that the call comes from the gateway), the user's id and the user's roles. Without
  * the right secret we answer 401, so nobody can reach us directly and pretend to be someone.
  *
+ * Service-to-service requests (/internal/**, for example fraud-service releasing a held transfer)
+ * carry the secret but no user: they act for the platform, not for a customer.
+ *
  * Health checks (/actuator/**) stay open.
  */
 @Component
@@ -44,7 +47,8 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/api/");
+        String path = request.getRequestURI();
+        return !path.startsWith("/api/") && !path.startsWith("/internal/");
     }
 
     @Override
@@ -52,6 +56,10 @@ public class GatewayAuthFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
         if (!secretMatches(request.getHeader(INTERNAL_AUTH_HEADER))) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+        if (request.getRequestURI().startsWith("/internal/")) {
+            chain.doFilter(request, response); // a service (fraud-service), not a customer: no user id expected
             return;
         }
         UUID userId = parseUserId(request.getHeader(USER_ID_HEADER));

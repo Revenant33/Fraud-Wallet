@@ -27,6 +27,13 @@ class GatewaySecurityTest {
     }
 
     @Test
+    void reviewQueueWithoutToken_isRejected() {
+        client.get().uri("/api/review/cases")
+                .exchange()
+                .expectStatus().isUnauthorized();
+    }
+
+    @Test
     void healthCheck_staysPublic() {
         client.get().uri("/actuator/health")
                 .exchange()

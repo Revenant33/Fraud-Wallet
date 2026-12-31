@@ -63,6 +63,11 @@ public class FraudCase {
         return new FraudCase(UUID.randomUUID(), transferId, CaseSource.MODEL, score, summary, now);
     }
 
+    /** A transfer the rules held before it moved. It has no score. */
+    public static FraudCase fromRules(UUID transferId, String summary, Instant now) {
+        return new FraudCase(UUID.randomUUID(), transferId, CaseSource.RULES, null, summary, now);
+    }
+
     public UUID getId() {
         return id;
     }

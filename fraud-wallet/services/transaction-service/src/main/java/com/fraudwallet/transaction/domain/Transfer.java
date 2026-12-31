@@ -29,6 +29,9 @@ public class Transfer {
     /** Failure code of a transfer refused by the fraud check. */
     public static final String FRAUD_BLOCKED = "FRAUD_BLOCKED";
 
+    /** Failure code of a held transfer that an analyst refused. */
+    public static final String REJECTED_BY_ANALYST = "REJECTED_BY_ANALYST";
+
     @Id
     private UUID id;
 
@@ -181,6 +184,23 @@ public class Transfer {
         requireStatus(TransferStatus.PENDING, "blocked");
         this.fraudCheck = FraudCheck.BLOCK;
         this.failureCode = FRAUD_BLOCKED;
+        moveTo(TransferStatus.FAILED, now);
+    }
+
+    /**
+     * An analyst approved the held transfer: it goes back to PENDING, marked RELEASED so the fast
+     * check is not run again, and then continues with the debit like any other transfer.
+     */
+    public void release(Instant now) {
+        requireStatus(TransferStatus.UNDER_REVIEW, "released");
+        this.fraudCheck = FraudCheck.RELEASED;
+        moveTo(TransferStatus.PENDING, now);
+    }
+
+    /** An analyst refused the held transfer. No money has moved. Final. */
+    public void rejectByAnalyst(Instant now) {
+        requireStatus(TransferStatus.UNDER_REVIEW, "rejected");
+        this.failureCode = REJECTED_BY_ANALYST;
         moveTo(TransferStatus.FAILED, now);
     }
 

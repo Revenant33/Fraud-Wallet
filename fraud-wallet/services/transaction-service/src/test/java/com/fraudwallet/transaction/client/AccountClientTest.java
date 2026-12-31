@@ -92,8 +92,12 @@ class AccountClientTest {
     @Test
     void anUnknownAccount_isARefusal_notAnOutage() {
         fake.alwaysAnswer(FakeResponse.status(404, "{}"));
+        // A patient client: on a busy machine the first answer can exceed 300 ms, and a timeout would be retried.
+        AccountClient patient = new AccountClient(
+                AccountClientConfig.buildRestClient(fake.baseUrl(), 1000, 3000), breaker,
+                AccountClientConfig.buildRetry(3, 10));
 
-        assertThatThrownBy(() -> client.credit(UUID.randomUUID(), UUID.randomUUID(), AMOUNT))
+        assertThatThrownBy(() -> patient.credit(UUID.randomUUID(), UUID.randomUUID(), AMOUNT))
                 .isInstanceOfSatisfying(AccountRejectedException.class,
                         e -> assertThat(e.getCode()).isEqualTo("ACCOUNT_NOT_FOUND"));
 

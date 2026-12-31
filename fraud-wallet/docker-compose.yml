@@ -138,12 +138,15 @@ services:
       # Container DNS names, same idea as ACCOUNTS_BASE_URL in transaction-service.
       ACCOUNTS_URL: http://account-service:8080
       TRANSACTIONS_URL: http://transaction-service:8080
+      FRAUD_URL: http://fraud-service:8080
       JWT_JWK_SET_URI: http://keycloak:8080/realms/fraud-wallet/protocol/openid-connect/certs
       INTERNAL_SHARED_SECRET: ${INTERNAL_SHARED_SECRET}
     depends_on:
       account-service:
         condition: service_healthy
       transaction-service:
+        condition: service_healthy
+      fraud-service:
         condition: service_healthy
     ports:
       - "127.0.0.1:8080:8080"   # the ONLY service port published

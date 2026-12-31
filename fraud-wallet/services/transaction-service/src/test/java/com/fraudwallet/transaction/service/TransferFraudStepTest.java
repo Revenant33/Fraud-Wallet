@@ -2,6 +2,7 @@ package com.fraudwallet.transaction.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -68,7 +69,7 @@ class TransferFraudStepTest {
 
     @Test
     void allow_thePaymentGoesThrough_andTheCheckIsRemembered() {
-        when(fraud.check(FROM, TO, AMOUNT)).thenReturn(Optional.of(FraudVerdict.ALLOW));
+        when(fraud.check(any(UUID.class), eq(FROM), eq(TO), eq(AMOUNT))).thenReturn(Optional.of(FraudVerdict.ALLOW));
         accountsWork();
 
         Transfer transfer = service.create("k1", FROM, TO, AMOUNT).transfer();
@@ -79,7 +80,7 @@ class TransferFraudStepTest {
 
     @Test
     void hold_theTransferWaitsUnderReview_andNoMoneyMoves() {
-        when(fraud.check(FROM, TO, AMOUNT)).thenReturn(Optional.of(FraudVerdict.HOLD));
+        when(fraud.check(any(UUID.class), eq(FROM), eq(TO), eq(AMOUNT))).thenReturn(Optional.of(FraudVerdict.HOLD));
 
         Transfer transfer = service.create("k2", FROM, TO, AMOUNT).transfer();
 
@@ -90,7 +91,7 @@ class TransferFraudStepTest {
 
     @Test
     void block_theTransferFailsWithFraudBlocked_andNoMoneyMoves() {
-        when(fraud.check(FROM, TO, AMOUNT)).thenReturn(Optional.of(FraudVerdict.BLOCK));
+        when(fraud.check(any(UUID.class), eq(FROM), eq(TO), eq(AMOUNT))).thenReturn(Optional.of(FraudVerdict.BLOCK));
 
         Transfer transfer = service.create("k3", FROM, TO, AMOUNT).transfer();
 
@@ -102,7 +103,7 @@ class TransferFraudStepTest {
 
     @Test
     void ifTheCheckCannotAnswer_theTransferGoesAheadMarkedUnchecked() {
-        when(fraud.check(FROM, TO, AMOUNT)).thenReturn(Optional.empty());
+        when(fraud.check(any(UUID.class), eq(FROM), eq(TO), eq(AMOUNT))).thenReturn(Optional.empty());
         accountsWork();
 
         Transfer transfer = service.create("k4", FROM, TO, AMOUNT).transfer();
@@ -113,7 +114,7 @@ class TransferFraudStepTest {
 
     @Test
     void aResumedTransfer_isNotCheckedASecondTime() {
-        when(fraud.check(FROM, TO, AMOUNT)).thenReturn(Optional.of(FraudVerdict.ALLOW));
+        when(fraud.check(any(UUID.class), eq(FROM), eq(TO), eq(AMOUNT))).thenReturn(Optional.of(FraudVerdict.ALLOW));
         when(accounts.debit(any(), any(), any()))
                 .thenThrow(new AccountServiceUnavailableException("down")) // first attempt: stays PENDING
                 .thenReturn(OK);
@@ -126,12 +127,12 @@ class TransferFraudStepTest {
         Transfer second = service.create("k5", FROM, TO, AMOUNT).transfer();
 
         assertThat(second.getStatus()).isEqualTo(TransferStatus.COMPLETED);
-        verify(fraud, times(1)).check(any(), any(), any());
+        verify(fraud, times(1)).check(any(), any(), any(), any());
     }
 
     @Test
     void aTransferUnderReview_staysUnderReview_whenTheSameRequestIsSentAgain() {
-        when(fraud.check(FROM, TO, AMOUNT)).thenReturn(Optional.of(FraudVerdict.HOLD));
+        when(fraud.check(any(UUID.class), eq(FROM), eq(TO), eq(AMOUNT))).thenReturn(Optional.of(FraudVerdict.HOLD));
         Transfer held = service.create("k6", FROM, TO, AMOUNT).transfer();
         when(transfers.findByIdempotencyKey("k6")).thenReturn(Optional.of(held));
 
@@ -139,7 +140,7 @@ class TransferFraudStepTest {
 
         assertThat(again.created()).isFalse();
         assertThat(again.transfer().getStatus()).isEqualTo(TransferStatus.UNDER_REVIEW);
-        verify(fraud, times(1)).check(any(), any(), any());
+        verify(fraud, times(1)).check(any(), any(), any(), any());
         verify(accounts, never()).debit(any(), any(), any());
     }
 }

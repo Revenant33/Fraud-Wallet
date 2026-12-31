@@ -24,6 +24,7 @@ import com.fraudwallet.transaction.domain.FraudCheck;
 import com.fraudwallet.transaction.domain.IdempotencyKeyReusedException;
 import com.fraudwallet.transaction.domain.Transfer;
 import com.fraudwallet.transaction.domain.TransferNotFoundException;
+import com.fraudwallet.transaction.domain.TransferNotHeldException;
 import com.fraudwallet.transaction.domain.TransferRepository;
 import com.fraudwallet.transaction.domain.TransferStatus;
 
@@ -124,6 +125,36 @@ public class TransferService {
         return new TransferOutcome(process(existing), false);
     }
 
+    /**
+     * An analyst approved a held transfer: it continues with the debit, exactly like a transfer
+     * the check allowed. Asking again is harmless: a transfer already released is simply resumed.
+     */
+    public Transfer release(UUID id) {
+        Transfer transfer = get(id);
+        if (transfer.getStatus() == TransferStatus.UNDER_REVIEW) {
+            transfer.release(clock.instant());
+            return process(transfers.save(transfer));
+        }
+        if (transfer.getFraudCheck() == FraudCheck.RELEASED) {
+            return process(transfer);
+        }
+        throw new TransferNotHeldException(transfer.getStatus());
+    }
+
+    /** An analyst refused a held transfer: it fails and no money moves. Asking again is harmless. */
+    public Transfer rejectHeld(UUID id) {
+        Transfer transfer = get(id);
+        if (transfer.getStatus() == TransferStatus.UNDER_REVIEW) {
+            transfer.rejectByAnalyst(clock.instant());
+            return transfers.save(transfer);
+        }
+        if (transfer.getStatus() == TransferStatus.FAILED
+                && Transfer.REJECTED_BY_ANALYST.equals(transfer.getFailureCode())) {
+            return transfer;
+        }
+        throw new TransferNotHeldException(transfer.getStatus());
+    }
+
     /** Used by the recovery job: moves a stuck transfer forward. */
     public Transfer resumeStuck(Transfer transfer) {
         return process(transfer);
@@ -159,8 +190,8 @@ public class TransferService {
 
     /** The fast fraud check. It either lets the transfer go on, holds it, or refuses it. No money has moved yet. */
     private Transfer fraudStep(Transfer transfer) {
-        Optional<FraudVerdict> verdict = fraud.check(transfer.getFromAccountId(), transfer.getToAccountId(),
-                transfer.getAmount());
+        Optional<FraudVerdict> verdict = fraud.check(transfer.getId(), transfer.getFromAccountId(),
+                transfer.getToAccountId(), transfer.getAmount());
         if (verdict.isEmpty()) {
             log.warn("Transfer {} goes ahead UNCHECKED: the fraud check could not answer", transfer.getId());
             transfer.recordFraudCheck(FraudCheck.UNCHECKED, clock.instant());

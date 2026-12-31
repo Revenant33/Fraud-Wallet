@@ -28,7 +28,8 @@ import com.fraudwallet.fraud.domain.RuleHit;
  *    worked, so if transaction-service is down the case stays OPEN and the analyst can try again.
  *  - MODEL: the model gave a high score after the transfer had completed. There is nothing to release
  *    or stop, so the decision is only recorded: approve = it was legitimate, reject = confirmed fraud.
- *    (Giving the money back is not built; see "things to possibly add" in the report.)
+ *    Accounts are frozen or unfrozen as a consequence (see {@link AccountFreezer}). Giving the money
+ *    back is not built; it is listed as future work in the report.
  *
  * In both cases "approve" ends as DISMISSED and "reject" as CONFIRMED_FRAUD: labels that could later
  * be used to retrain the model.
@@ -41,11 +42,14 @@ public class ReviewService {
 
     private final FraudCaseRepository cases;
     private final TransactionClient transactions;
+    private final AccountFreezer freezer;
     private final Clock clock;
 
-    public ReviewService(FraudCaseRepository cases, TransactionClient transactions, Clock clock) {
+    public ReviewService(FraudCaseRepository cases, TransactionClient transactions, AccountFreezer freezer,
+                         Clock clock) {
         this.cases = cases;
         this.transactions = transactions;
+        this.freezer = freezer;
         this.clock = clock;
     }
 
@@ -92,6 +96,8 @@ public class ReviewService {
         if (cases.decideIfOpen(caseId, outcome, clock.instant(), analystId) == 0) {
             throw new CaseAlreadyDecidedException(); // a colleague decided at the same moment
         }
-        return cases.findById(caseId).orElseThrow(CaseNotFoundException::new);
+        FraudCase decided = cases.findById(caseId).orElseThrow(CaseNotFoundException::new);
+        freezer.onDecision(decided, approve); // best effort: never blocks the decision
+        return decided;
     }
 }

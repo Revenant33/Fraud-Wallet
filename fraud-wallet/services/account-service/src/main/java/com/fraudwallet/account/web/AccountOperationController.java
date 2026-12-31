@@ -51,6 +51,18 @@ public class AccountOperationController {
         return execute(accountId, request, OperationType.CREDIT);
     }
 
+    /** Fraud-service blocks the account's outgoing payments. Answers with the new status. */
+    @PostMapping("/freeze")
+    public AccountSummaryResponse freeze(@PathVariable("accountId") UUID accountId) {
+        return AccountSummaryResponse.from(accountService.freeze(accountId));
+    }
+
+    /** Fraud-service lifts the block (false alarm). */
+    @PostMapping("/unfreeze")
+    public AccountSummaryResponse unfreeze(@PathVariable("accountId") UUID accountId) {
+        return AccountSummaryResponse.from(accountService.unfreeze(accountId));
+    }
+
     private OperationResponse execute(UUID accountId, OperationRequest request, OperationType type) {
         OperationOutcome outcome = operationService.apply(accountId, request.operationId(), type, request.amount());
         return OperationResponse.from(outcome.operation(), outcome.replayed());

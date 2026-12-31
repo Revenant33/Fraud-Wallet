@@ -58,6 +58,30 @@ class AccountTest {
     }
 
     @Test
+    void freeze_isRepeatable_andUnfreezeGivesBackTheRightToPay() {
+        Account account = accountWith("100.00");
+
+        account.freeze();
+        account.freeze();
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.FROZEN);
+
+        account.unfreeze();
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.ACTIVE);
+        account.debit(BigDecimal.ONE); // can pay again
+        assertThat(account.getBalance()).isEqualByComparingTo("99.00");
+    }
+
+    @Test
+    void aClosedAccount_cannotBeFrozenOrUnfrozen() {
+        Account account = accountWith("0.00");
+        account.close();
+
+        assertThatThrownBy(account::freeze).isInstanceOf(AccountNotActiveException.class);
+        assertThatThrownBy(account::unfreeze).isInstanceOf(AccountNotActiveException.class);
+        assertThat(account.getStatus()).isEqualTo(AccountStatus.CLOSED);
+    }
+
+    @Test
     void credit_increasesTheBalance() {
         Account account = accountWith("100.00");
 

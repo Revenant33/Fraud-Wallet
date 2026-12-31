@@ -115,12 +115,20 @@ public class Account {
         balance = balance.add(amount);
     }
 
-    /** Blocks outgoing payments (used later by the fraud system). */
+    /** Blocks outgoing payments (used by the fraud system). Freezing twice is harmless. */
     public void freeze() {
         if (status == AccountStatus.CLOSED) {
             throw new AccountNotActiveException();
         }
         status = AccountStatus.FROZEN;
+    }
+
+    /** Lifts a freeze (an analyst decided it was a false alarm). A closed account stays closed. */
+    public void unfreeze() {
+        if (status == AccountStatus.CLOSED) {
+            throw new AccountNotActiveException();
+        }
+        status = AccountStatus.ACTIVE;
     }
 
     /** Only an empty account can be closed. */

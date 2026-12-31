@@ -75,6 +75,26 @@ public class AccountService {
         return accountRepository.findAllByOwnerIdOrderByCreatedAtAsc(ownerId);
     }
 
+    /**
+     * Blocks outgoing payments from the account. Used by fraud-service. Safe to repeat: freezing a
+     * frozen account changes nothing. The row is locked first, so a debit running at the same moment
+     * either finishes before the freeze or is refused after it, never half and half.
+     */
+    @Transactional
+    public Account freeze(UUID id) {
+        Account account = accountRepository.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id));
+        account.freeze();
+        return account;
+    }
+
+    /** Lifts a freeze. Safe to repeat. */
+    @Transactional
+    public Account unfreeze(UUID id) {
+        Account account = accountRepository.findByIdForUpdate(id).orElseThrow(() -> new AccountNotFoundException(id));
+        account.unfreeze();
+        return account;
+    }
+
     private String nextAccountNumber() {
         String candidate;
         do {

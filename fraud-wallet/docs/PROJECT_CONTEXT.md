@@ -92,9 +92,9 @@ Key decisions (details in `docs/adr/`):
 | 4 | fraud-service: rules check, outbox, scoring poller, cases, `UNDER_REVIEW`, analyst review queue | Done |
 | 5 | AI: simulator, trainer, trained model, model-service, model card | Done |
 | 6 | CI/CD (GitHub Actions, Sonar, Gitleaks, Trivy, GHCR), Terraform + Ansible + k3s on Azure, Kustomize, Prometheus/Grafana/Loki | Done (cluster is switched off between sessions: `bash infra/env.sh up`) |
-| 7 | Frontend, account freeze on a very high score, demo script, report | In progress |
+| 7 | Account freeze (done), frontend, demo script, report | In progress |
 
-Fraud thresholds: rules hold at amount 2000, block at 10000, velocity 5 transfers in 10 minutes holds, new recipient with amount above 500 holds. Model case at score 0.80 or more (`fraud.scoring.case-threshold`).
+Fraud thresholds: rules hold at amount 2000, block at 10000, velocity 5 transfers in 10 minutes holds, new recipient with amount above 500 holds. Model case at score 0.80 or more (`fraud.scoring.case-threshold`); sender account frozen at 0.95 or more (`fraud.scoring.freeze-threshold`), unfrozen when an analyst dismisses that case, sender and recipient frozen when an analyst confirms fraud.
 
 The learning branch `lab/transaction-service` is paused and is not part of the deliverable.
 
@@ -114,6 +114,8 @@ transaction-service (routed as `/api/transfers/**`):
 fraud-service (routed as `/api/review/**`, role `analyst` only):
 - `GET /api/review/cases?status=OPEN&size=50`, `POST /api/review/cases/{id}/approve`, `POST /api/review/cases/{id}/reject`. Approve releases a held transfer and dismisses the case; reject fails the transfer (`REJECTED_BY_ANALYST`) and confirms the fraud. A case is decided once (409 `CASE_ALREADY_DECIDED`). Details: `docs/review-queue.md`.
 - Internal only: `POST /internal/check` (rules check, 300 ms budget, fail-safe), outbox receiver.
+
+account-service internal (new): `POST /internal/accounts/{id}/freeze` and `/unfreeze` (called by fraud-service with the shared secret).
 
 transaction-service internal: `POST /internal/transfers/{id}/release` and `/reject` (called by fraud-service with the shared secret).
 
@@ -146,7 +148,7 @@ Connect timeout 1 s, read timeout 2 s, 3 attempts with exponential backoff start
 - A refund rejected on a closed account stays `REFUNDING` and needs a human; nothing alerts anyone.
 - The recovery job and the scoring poller are designed for one instance each.
 - The model is trained on synthetic data: 98% precision and 41% recall at threshold 0.80 on that data say nothing about real fraud.
-- A confirmed fraud is not refunded automatically (future work).
+- A confirmed fraud is not refunded (the accounts are frozen, the money is not reversed; future work). A freeze that failed because account-service was down is not retried.
 - Rate limiting is in memory in the gateway (one instance).
 - The `.trivyignore` accepts 4 Spring CVEs until 2027-07-15.
 - Java caches DNS: the Dockerfile sets `-Dsun.net.inetaddr.ttl=5`.
@@ -154,7 +156,7 @@ Connect timeout 1 s, read timeout 2 s, 3 attempts with exponential backoff start
 ## 8. Fraud and AI plan
 
 1. **Before the transfer (fast, rules only)**: transaction-service calls fraud-service `POST /check` with a timeout of about 300 ms. Rules: amount limit, blocklist, velocity, large first transfer to a new recipient. Answer: allow, hold (`UNDER_REVIEW`) or block. On timeout the transfer is allowed and marked unchecked.
-2. **After the transfer (model)**: a completed transfer writes an outbox row in the same DB transaction. A poller sends it to fraud-service (HTTP, at least once, idempotent on the transfer id). fraud-service stores it, computes features, calls model-service `/score`, and if the score is 0.80 or more opens a case; at 0.95 or more the sender's account is frozen (planned for the last step: see status). If model-service is down, the transfer is unaffected and the event is retried.
+2. **After the transfer (model)**: a completed transfer writes an outbox row in the same DB transaction. A poller sends it to fraud-service (HTTP, at least once, idempotent on the transfer id). fraud-service stores it, computes features, calls model-service `/score`, and if the score is 0.80 or more opens a case; at 0.95 or more the sender's account is frozen (`AccountFreezer`, see `docs/account-freeze.md`). If model-service is down, the transfer is unaffected and the event is retried.
 3. **Models (built)**: logistic regression (version `lr-v1-2026-12-30`), chosen for explainability and plain-Python serving; gradient boosting was a benchmark only (AUC 0.977 vs 0.949).
 4. **Features (v1, history only)**: amount, amount versus the user's average, transfers in the last hour and 24 hours, amount sent in 24 hours, new recipient, first transfer, hour of day, distinct senders to the recipient in 24 hours. All computable by fraud-service from its own table, using only the past. Balance features may come in a later contract version.
 5. **Data**: synthetic. A simulator generates users, normal behaviour and injected fraud scenarios (1 to 2 percent fraud). State clearly that results on synthetic data prove the pipeline, not real-world accuracy.

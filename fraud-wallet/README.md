@@ -28,6 +28,8 @@ Client -> api-gateway (only published port, validates the JWT from Keycloak)
      model-service for a score. A score of 0.80 or more opens a case for an analyst.
 - **Analyst review queue**: a user with the `analyst` role lists open cases and approves (releases the held transfer)
   or rejects it. The decision is recorded once, as a label. See [docs/review-queue.md](docs/review-queue.md).
+- **Account freeze**: a model score of 0.95 or more freezes the sender's account at once; an analyst can unfreeze it
+  (false alarm) or, on confirmed fraud, freeze the recipient too. See [docs/account-freeze.md](docs/account-freeze.md).
 - **Security**: Keycloak login, JWT checked at the gateway, the gateway adds trusted headers and a shared secret,
   services refuse calls without it, `/internal/**` is never routed, rate limiting at the gateway.
 
@@ -134,4 +136,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md): branching, commit messages, definition o
 
 Left out on purpose because of the deadline, and listed as future work: Kafka, a separate notification service,
 automatic model retraining from analyst labels, balance-based model features, refund (reversal) of a confirmed
-fraud, Redis-based rate limiting, JWT validation inside every service, TLS inside the cluster, network policies.
+fraud (the accounts are frozen, the money is not given back), Redis-based rate limiting, JWT validation inside every service, TLS inside the cluster, network policies.

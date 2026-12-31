@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import com.fraudwallet.fraud.domain.TransferHistory;
 import com.fraudwallet.fraud.domain.TransferHistoryRepository;
+import com.fraudwallet.fraud.domain.TransferScore;
 
 /**
  * Every few seconds, scores the completed transfers that have no score yet, oldest first.
@@ -27,14 +28,16 @@ public class ScoringPoller {
 
     private final TransferHistoryRepository history;
     private final ScoringService scoring;
+    private final AccountFreezer freezer;
     private final int batchSize;
     private final boolean enabled;
 
-    public ScoringPoller(TransferHistoryRepository history, ScoringService scoring,
+    public ScoringPoller(TransferHistoryRepository history, ScoringService scoring, AccountFreezer freezer,
                          @Value("${fraud.scoring.batch-size:20}") int batchSize,
                          @Value("${fraud.scoring.enabled:true}") boolean enabled) {
         this.history = history;
         this.scoring = scoring;
+        this.freezer = freezer;
         this.batchSize = batchSize;
         this.enabled = enabled;
     }
@@ -58,8 +61,10 @@ public class ScoringPoller {
         int scored = 0;
         for (TransferHistory transfer : waiting) {
             try {
-                scoring.score(transfer);
+                TransferScore result = scoring.score(transfer);
                 scored++;
+                // After the score is saved (outside its transaction): a very high score freezes the sender.
+                freezer.onScored(transfer, result.getScore());
             } catch (ModelUnavailableException unavailable) {
                 log.warn("model-service unavailable, {} transfer(s) wait for the next round: {}",
                         waiting.size() - scored, unavailable.getMessage());

@@ -324,3 +324,26 @@
     gap: 14px;
   }
 }
+
+/* Result of a transfer: colour follows the outcome */
+.transfer-result-success {
+  border-color: #34d39966;
+}
+
+.transfer-result-review {
+  border-color: #fbbf2466;
+}
+
+.transfer-result-review .result-icon {
+  background: #fbbf2420;
+  color: #fbbf24;
+}
+
+.transfer-result-failed {
+  border-color: #fb718566;
+}
+
+.transfer-result-failed .result-icon {
+  background: #fb718520;
+  color: var(--danger);
+}

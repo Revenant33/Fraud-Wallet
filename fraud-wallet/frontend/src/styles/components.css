@@ -241,3 +241,30 @@ textarea {
     flex-direction: column;
   }
 }
+
+/* Account status badges */
+.status-active {
+  background: #064e3b55;
+  color: var(--success);
+}
+
+.status-frozen {
+  background: #88133755;
+  color: var(--danger);
+}
+
+.status-closed {
+  background: #3a3a4d;
+  color: var(--text-muted);
+}
+
+.frozen-note {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 1px solid #fb718555;
+  border-radius: 8px;
+  background: #88133722;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.4;
+}

@@ -1,6 +1,39 @@
 
 import { useEffect, useState } from 'react'
 import { api } from '../services/api'
+import { describeError } from '../services/messages.js'
+
+// What each button does depends on who raised the case (see docs/review-queue.md and docs/account-freeze.md).
+const ACTIONS = {
+  RULES: {
+    approve: {
+      label: 'Release transfer',
+      confirm: 'Release this held transfer? The money will move to the recipient.',
+    },
+    reject: {
+      label: 'Cancel transfer',
+      confirm: 'Cancel this held transfer? It will fail and no money will move.',
+    },
+    hint: 'The rules held this transfer before any money moved. Release it to let it through, or cancel it.',
+  },
+  MODEL: {
+    approve: {
+      label: 'False alarm',
+      confirm:
+        'Mark this as a false alarm? The transfer already completed. If the sender\'s account was frozen because of it, the account will be unfrozen.',
+    },
+    reject: {
+      label: 'Confirm fraud',
+      confirm:
+        'Confirm this as fraud? The sender\'s and the recipient\'s accounts will be frozen.',
+    },
+    hint: 'The model flagged this transfer after it completed. A false alarm lifts any freeze; confirming fraud freezes both accounts. The money is not returned automatically.',
+  },
+}
+
+function actionsFor(source) {
+  return ACTIONS[source] || ACTIONS.RULES
+}
 
 function FraudReview() {
   const [cases, setCases] = useState([])
@@ -18,7 +51,7 @@ function FraudReview() {
       setCases(Array.isArray(data) ? data : [])
     } catch (err) {
       console.error('Failed to load fraud cases:', err)
-      setError(err.message || 'Unable to load fraud cases.')
+      setError(describeError(err, 'Unable to load fraud cases.'))
     } finally {
       setLoading(false)
     }
@@ -28,10 +61,9 @@ function FraudReview() {
     loadCases()
   }, [])
 
-  async function handleDecision(caseId, decision) {
-    const confirmed = window.confirm(
-      `Are you sure you want to ${decision} this case?`,
-    )
+  async function handleDecision(fraudCase, decision) {
+    const caseId = fraudCase.id
+    const confirmed = window.confirm(actionsFor(fraudCase.source)[decision].confirm)
 
     if (!confirmed) return
 
@@ -46,7 +78,11 @@ function FraudReview() {
       )
     } catch (err) {
       console.error(`Failed to ${decision} case:`, err)
-      setActionError(err.message || `Unable to ${decision} this case.`)
+      setActionError(describeError(err, `Unable to ${decision} this case.`))
+      if (err.code === 'CASE_ALREADY_DECIDED') {
+        // A colleague decided it first: it is no longer open.
+        setCases((previousCases) => previousCases.filter((item) => item.id !== caseId))
+      }
     } finally {
       setProcessingId(null)
     }
@@ -295,6 +331,9 @@ function FraudReview() {
                     </p>
 
                     <p>{fraudCase.summary || 'No explanation provided.'}</p>
+                    <p className="muted" style={{ marginTop: '10px', fontSize: '13px' }}>
+                      {actionsFor(fraudCase.source).hint}
+                    </p>
                   </div>
 
                   <div
@@ -307,7 +346,7 @@ function FraudReview() {
                   >
                     <button
                       onClick={() =>
-                        handleDecision(fraudCase.id, 'reject')
+                        handleDecision(fraudCase, 'reject')
                       }
                       disabled={processingId !== null}
                       style={{
@@ -317,18 +356,18 @@ function FraudReview() {
                     >
                       {processingId === fraudCase.id
                         ? 'Processing...'
-                        : 'Reject'}
+                        : actionsFor(fraudCase.source).reject.label}
                     </button>
 
                     <button
                       onClick={() =>
-                        handleDecision(fraudCase.id, 'approve')
+                        handleDecision(fraudCase, 'approve')
                       }
                       disabled={processingId !== null}
                     >
                       {processingId === fraudCase.id
                         ? 'Processing...'
-                        : 'Approve'}
+                        : actionsFor(fraudCase.source).approve.label}
                     </button>
                   </div>
                 </div>

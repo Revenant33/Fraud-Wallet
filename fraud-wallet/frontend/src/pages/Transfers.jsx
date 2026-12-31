@@ -1,6 +1,7 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api } from '../services/api.js'
+import { describeError, describeFailure } from '../services/messages.js'
 
 function Transfers() {
   const [accounts, setAccounts] = useState([])
@@ -14,6 +15,18 @@ function Transfers() {
   const [error, setError] = useState('')
   const [transfer, setTransfer] = useState(null)
 
+  // One idempotency key per intended transfer. If a request fails without an answer (timeout, network),
+  // clicking again re-sends the SAME key, so the backend never moves the money twice.
+  // The key is renewed after an answer, or when the transfer details change.
+  const idempotency = useRef({ signature: '', key: '' })
+
+  function keyFor(signature) {
+    if (idempotency.current.signature !== signature) {
+      idempotency.current = { signature, key: crypto.randomUUID() }
+    }
+    return idempotency.current.key
+  }
+
   useEffect(() => {
     async function loadAccounts() {
       try {
@@ -25,10 +38,12 @@ function Transfers() {
         setAccounts(userAccounts)
 
         if (userAccounts.length > 0) {
-          setFromAccountId(userAccounts[0].id)
+          const firstActive =
+            userAccounts.find((account) => account.status === 'ACTIVE') || userAccounts[0]
+          setFromAccountId(firstActive.id)
         }
       } catch (err) {
-        setError(err.message || 'Could not load accounts.')
+        setError(describeError(err, 'Could not load accounts.'))
       } finally {
         setLoadingAccounts(false)
       }
@@ -69,25 +84,26 @@ function Transfers() {
       return
     }
 
+    const body = {
+      fromAccountId,
+      toAccountId: toAccountId.trim(),
+      amount: numericAmount.toFixed(2),
+    }
+
     try {
       setSending(true)
 
-      const result = await api.post(
-        '/transfers',
-        {
-          fromAccountId,
-          toAccountId: toAccountId.trim(),
-          amount: numericAmount.toFixed(2),
-        },
-        {
-          'Idempotency-Key': crypto.randomUUID(),
-        },
-      )
+      const result = await api.post('/transfers', body, {
+        'Idempotency-Key': keyFor(JSON.stringify(body)),
+      })
 
+      idempotency.current = { signature: '', key: '' } // answered: the next transfer is a new one
       setTransfer(result)
-      setAmount('')
+      if (result?.status !== 'FAILED') {
+        setAmount('')
+      }
     } catch (err) {
-      setError(err.message || 'Transfer failed.')
+      setError(describeError(err, 'Transfer failed.'))
     } finally {
       setSending(false)
     }
@@ -96,6 +112,26 @@ function Transfers() {
   const selectedAccount = accounts.find(
     (account) => account.id === fromAccountId,
   )
+
+  const sourceIsBlocked = selectedAccount && selectedAccount.status !== 'ACTIVE'
+
+  // What the person should understand from the answer.
+  function outcomeOf(result) {
+    switch (result?.status) {
+      case 'COMPLETED':
+        return { kind: 'success', icon: '✓', title: 'Transfer completed',
+          text: 'The money has been sent.' }
+      case 'UNDER_REVIEW':
+        return { kind: 'review', icon: '⏳', title: 'Held for fraud review',
+          text: 'No money has moved yet. A fraud analyst will approve or reject this transfer. Check your transaction history for the result.' }
+      case 'FAILED':
+        return { kind: 'failed', icon: '✕', title: 'Transfer failed',
+          text: `${describeFailure(result.failureCode) || 'The transfer could not be completed.'} No money was lost.` }
+      default:
+        return { kind: 'review', icon: '…', title: 'Transfer in progress',
+          text: 'The transfer is being processed and will finish automatically. Check your transaction history for its final status.' }
+    }
+  }
 
   function formatBalance(balance) {
     return Number(balance || 0).toLocaleString(undefined, {
@@ -148,9 +184,17 @@ function Transfers() {
                   {accounts.map((account) => (
                     <option key={account.id} value={account.id}>
                       {account.accountNumber} — {formatBalance(account.balance)} {account.currency}
+                      {account.status !== 'ACTIVE' ? ` (${account.status.toLowerCase()})` : ''}
                     </option>
                   ))}
                 </select>
+
+                {sourceIsBlocked && (
+                  <div className="alert error" style={{ marginTop: '12px' }}>
+                    This account is {selectedAccount.status.toLowerCase()}: it cannot send money.
+                    Choose another account.
+                  </div>
+                )}
 
                 {selectedAccount && (
                   <div className="selected-account-info">
@@ -206,7 +250,7 @@ function Transfers() {
               <button
                 type="submit"
                 className="transfer-submit"
-                disabled={sending}
+                disabled={sending || sourceIsBlocked}
               >
                 {sending ? 'Processing transfer...' : '↗ Send transfer'}
               </button>
@@ -240,34 +284,34 @@ function Transfers() {
         </aside>
       </div>
 
-      {transfer && (
-        <section className="transfer-result">
-          <div className="result-icon">✓</div>
-          <div className="result-content">
-            <p className="eyebrow">TRANSFER RESPONSE</p>
-            <h3>Transfer submitted</h3>
+      {transfer && (() => {
+        const outcome = outcomeOf(transfer)
+        return (
+          <section className={`transfer-result transfer-result-${outcome.kind}`}>
+            <div className="result-icon">{outcome.icon}</div>
+            <div className="result-content">
+              <p className="eyebrow">TRANSFER RESPONSE</p>
+              <h3>{outcome.title}</h3>
 
-            <div className="result-details">
-              <div>
-                <span>Status</span>
-                <strong>{transfer.status || transfer.state || 'Submitted'}</strong>
+              <div className="result-details">
+                <div>
+                  <span>Status</span>
+                  <strong>{transfer.status || 'Submitted'}</strong>
+                </div>
+
+                {transfer.id && (
+                  <div>
+                    <span>Transfer ID</span>
+                    <strong className="result-id">{transfer.id}</strong>
+                  </div>
+                )}
               </div>
 
-              {transfer.id && (
-                <div>
-                  <span>Transfer ID</span>
-                  <strong className="result-id">{transfer.id}</strong>
-                </div>
-              )}
+              <p className="muted">{outcome.text}</p>
             </div>
-
-            <p className="muted">
-              Submission does not necessarily mean the transfer has completed.
-              Check your transaction history for its final status.
-            </p>
-          </div>
-        </section>
-      )}
+          </section>
+        )
+      })()}
     </main>
   )
 }

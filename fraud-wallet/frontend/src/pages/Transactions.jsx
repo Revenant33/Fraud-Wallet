@@ -1,6 +1,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { api } from '../services/api.js'
+import { describeError, describeFailure } from '../services/messages.js'
 
 function formatDate(value) {
   if (!value) return 'Date unavailable'
@@ -97,7 +98,7 @@ function Transactions() {
         Array.isArray(data) ? data : data?.content ?? [],
       )
     } catch (err) {
-      setError(err.message || 'Could not load transactions.')
+      setError(describeError(err, 'Could not load transactions.'))
       setTransactions([])
     } finally {
       setLoadingTransactions(false)
@@ -116,7 +117,7 @@ function Transactions() {
       const data = await api.get(`/transfers/${transactionId}`)
       setSelectedTransaction(data)
     } catch (err) {
-      setError(err.message || 'Could not load transaction details.')
+      setError(describeError(err, 'Could not load transaction details.'))
     } finally {
       setLoadingDetails(false)
     }
@@ -481,7 +482,8 @@ function Transactions() {
             {selectedTransaction.failureCode && (
               <div className="receipt-failure">
                 <strong>Transaction failure information</strong>
-                <p>{selectedTransaction.failureCode}</p>
+                <p>{describeFailure(selectedTransaction.failureCode)}</p>
+                <small>Code: {selectedTransaction.failureCode}</small>
               </div>
             )}
 

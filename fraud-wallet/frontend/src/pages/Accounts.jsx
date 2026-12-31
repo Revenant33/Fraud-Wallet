@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../services/api.js'
+import { describeError } from '../services/messages.js'
 
 function Accounts() {
   const [accounts, setAccounts] = useState([])
@@ -19,7 +20,7 @@ function Accounts() {
       const data = await api.get('/accounts')
       setAccounts(Array.isArray(data) ? data : data?.content ?? [])
     } catch (err) {
-      setError(err.message || 'Could not load accounts.')
+      setError(describeError(err, 'Could not load accounts.'))
     } finally {
       setLoading(false)
     }
@@ -56,7 +57,7 @@ function Accounts() {
       setMessage('Your account was created successfully.')
       await loadAccounts()
     } catch (err) {
-      setError(err.message || 'Could not create account.')
+      setError(describeError(err, 'Could not create account.'))
     } finally {
       setCreating(false)
     }
@@ -177,8 +178,17 @@ function Accounts() {
               <article className="account-card" key={account.id}>
                 <div className="account-card-top">
                   <span className="account-label">WALLET ACCOUNT</span>
-                  <span className="status">{account.status}</span>
+                  <span className={`status status-${(account.status || '').toLowerCase()}`}>
+                    {account.status}
+                  </span>
                 </div>
+
+                {account.status === 'FROZEN' && (
+                  <p className="frozen-note">
+                    Frozen for security: this account cannot send money until it is reviewed.
+                    It can still receive money.
+                  </p>
+                )}
 
                 <p className="account-number">
                   {account.accountNumber || 'Account'}

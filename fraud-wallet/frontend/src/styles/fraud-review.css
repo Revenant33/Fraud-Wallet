@@ -1,0 +1,95 @@
+
+/* =========================
+   FRAUD REVIEW PAGE
+========================= */
+
+.page-container {
+  width: 100%;
+  max-width: 1250px;
+  margin: 0 auto;
+}
+
+.page-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.page-header h1 {
+  margin: 0 0 8px;
+  font-size: 30px;
+}
+
+.page-header p {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+/* =========================
+   FRAUD REVIEW CARDS
+========================= */
+
+.card {
+  padding: 24px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  border-radius: 14px;
+  color: var(--text-main);
+}
+
+.card h2 {
+  margin-top: 0;
+  font-size: 20px;
+}
+
+.card p {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* =========================
+   OPEN CASE COUNTER
+========================= */
+
+.card > div > span {
+  white-space: nowrap;
+}
+
+/* =========================
+   ERROR MESSAGES
+========================= */
+
+.error-message {
+  margin-bottom: 20px;
+  padding: 14px 16px;
+
+  background: #88133733;
+  border: 1px solid #fb718555;
+  border-radius: 9px;
+
+  color: var(--danger);
+  font-size: 13px;
+}
+
+/* =========================
+   RESPONSIVE FRAUD REVIEW
+========================= */
+
+@media (max-width: 600px) {
+  .page-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .page-header h1 {
+    font-size: 25px;
+  }
+
+  .card {
+    padding: 18px;
+  }
+}

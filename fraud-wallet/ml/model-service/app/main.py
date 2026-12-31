@@ -1,15 +1,21 @@
-"""STUB model-service.
+"""model-service: scores a transfer from its 9 features (contract: docs/ml/CONTRACT.md).
 
-Same contract as the real one (docs/ml/CONTRACT.md) but the "model" is a hand-written formula.
-It lets fraud-service be built and tested before the real model exists. The real service
-replaces this file; the endpoints and JSON shapes must not change.
+The model is the logistic regression stored in app/model.json (made by ml/trainer/train.py).
+To use another model file, set MODEL_PATH. The endpoints and JSON shapes never change.
 """
-from fastapi import FastAPI
+import os
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-MODEL_VERSION = "stub-0"
+from app.scoring import load_model, predict
 
-app = FastAPI(title="model-service (stub)", docs_url=None, redoc_url=None, openapi_url=None)
+MODEL_PATH = Path(os.environ.get("MODEL_PATH", Path(__file__).with_name("model.json")))
+MODEL = load_model(MODEL_PATH)  # fails at startup if the file is missing or inconsistent
+MODEL_VERSION = MODEL["modelVersion"]
+
+app = FastAPI(title="model-service", docs_url=None, redoc_url=None, openapi_url=None)
 
 
 class Features(BaseModel):
@@ -41,20 +47,6 @@ def health():
 @app.post("/score")
 def score(request: ScoreRequest):
     if request.schemaVersion != 1:
-        from fastapi import HTTPException
         raise HTTPException(status_code=400, detail="unsupported schemaVersion")
-    f = request.features
-
-    # Each piece is a contribution between 0 and its weight; the score is their sum, capped at 1.
-    parts = {
-        "tx_count_1h": min(f.tx_count_1h / 5, 1) * 0.30,
-        "amount_vs_user_avg": min(max(f.amount_vs_user_avg - 1, 0) / 9, 1) * 0.30,
-        "is_new_recipient": f.is_new_recipient * 0.15,
-        "recipient_inbound_count_24h": min(f.recipient_inbound_count_24h / 5, 1) * 0.15,
-        "hour_of_day": (0.10 if f.hour_of_day < 6 else 0.0),
-    }
-    total = round(min(sum(parts.values()), 1.0), 4)
-    reasons = [{"feature": name, "impact": round(value, 4)}
-               for name, value in sorted(parts.items(), key=lambda kv: kv[1], reverse=True)
-               if value > 0][:3]
-    return {"score": total, "modelVersion": MODEL_VERSION, "reasons": reasons}
+    value, reasons = predict(MODEL, request.features.model_dump())
+    return {"score": value, "modelVersion": MODEL_VERSION, "reasons": reasons}

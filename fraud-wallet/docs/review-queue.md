@@ -7,7 +7,7 @@ completed transfer afterwards. A human decides.
 1. transaction-service asks fraud-service `POST /internal/check` (now also sending the `transferId`).
 2. The rules answer HOLD: fraud-service opens a `RULES` case (status OPEN) and transaction-service puts the
    transfer in `UNDER_REVIEW`. No money has moved.
-3. An analyst lists the queue: `GET /api/review/cases` (through the gateway; role `analyst` only).
+3. An analyst lists the queue: `GET /api/review/cases?status=OPEN` (through the gateway; role `analyst` only). The list is paginated and filterable, and decided cases stay in it as history: see [analyst-dashboard.md](analyst-dashboard.md).
 4. Decision:
    - `POST /api/review/cases/{id}/approve`: fraud-service calls transaction-service
      `POST /internal/transfers/{transferId}/release`; the transfer returns to PENDING (marked RELEASED, so it is
@@ -31,6 +31,6 @@ recorded (approve = legitimate, reject = confirmed fraud). Refunding a confirmed
 # alice sends 3000 to a new account -> status UNDER_REVIEW (see the live test in the README)
 AN=$(curl -s -d "grant_type=password&client_id=fraud-wallet-web&username=analyst1&password=analyst123" \
   http://localhost:8180/realms/fraud-wallet/protocol/openid-connect/token | python -c "import sys,json;print(json.load(sys.stdin)['access_token'])")
-curl -s -H "Authorization: Bearer $AN" http://localhost:8080/api/review/cases
+curl -s -H "Authorization: Bearer $AN" "http://localhost:8080/api/review/cases?status=OPEN"
 curl -s -X POST -H "Authorization: Bearer $AN" http://localhost:8080/api/review/cases/<case id>/approve
 ```

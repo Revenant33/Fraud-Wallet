@@ -111,8 +111,8 @@ class ReviewApiIntegrationTest {
 
         mockMvc.perform(asAnalyst(get("/api/review/cases")))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[?(@.transferId == '" + transferId + "')].source", hasItem("RULES")))
-                .andExpect(jsonPath("$[?(@.transferId == '" + transferId + "')].status", hasItem("OPEN")));
+                .andExpect(jsonPath("$.content[?(@.transferId == '" + transferId + "')].source", hasItem("RULES")))
+                .andExpect(jsonPath("$.content[?(@.transferId == '" + transferId + "')].status", hasItem("OPEN")));
 
         // The same transfer checked again must not create a second case.
         mockMvc.perform(post("/internal/check").header("X-Internal-Auth", "test-secret")
@@ -186,10 +186,10 @@ class ReviewApiIntegrationTest {
         mockMvc.perform(asAnalyst(post("/api/review/cases/" + caseId + "/reject")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("CASE_ALREADY_DECIDED"));
-        mockMvc.perform(asAnalyst(get("/api/review/cases")))
-                .andExpect(jsonPath("$[?(@.id == '" + caseId + "')]", hasSize(0)));
+        mockMvc.perform(asAnalyst(get("/api/review/cases?status=OPEN&size=100")))
+                .andExpect(jsonPath("$.content[?(@.id == '" + caseId + "')]", hasSize(0)));
         mockMvc.perform(asAnalyst(get("/api/review/cases?status=DISMISSED")))
-                .andExpect(jsonPath("$[?(@.id == '" + caseId + "')].transferId", hasItem(transferId.toString())));
+                .andExpect(jsonPath("$.content[?(@.id == '" + caseId + "')].transferId", hasItem(transferId.toString())));
         assertThat(TRANSACTIONS.calls()).hasSize(1); // the second decision never reached transaction-service
     }
 
@@ -240,7 +240,7 @@ class ReviewApiIntegrationTest {
         mockMvc.perform(asCustomer(post("/api/review/cases/" + caseId + "/reject"))).andExpect(status().isForbidden());
         assertThat(TRANSACTIONS.calls()).isEmpty();
         mockMvc.perform(asAnalyst(get("/api/review/cases")))
-                .andExpect(jsonPath("$[?(@.id == '" + caseId + "')].status", hasItem("OPEN")));
+                .andExpect(jsonPath("$.content[?(@.id == '" + caseId + "')].status", hasItem("OPEN")));
     }
 
     @Test

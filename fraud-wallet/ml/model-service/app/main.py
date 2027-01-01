@@ -44,6 +44,23 @@ def health():
     return {"status": "UP", "modelVersion": MODEL_VERSION}
 
 
+@app.get("/model")
+def model_info():
+    """What the model is and how it did in OFFLINE evaluation. No weights are exposed.
+
+    The numbers come from the trainer (ml/trainer/train.py) and describe a held-out part of the
+    SYNTHETIC data. They are not live results and not real-world performance.
+    """
+    return {
+        "modelVersion": MODEL_VERSION,
+        "type": MODEL.get("type", ""),
+        "features": MODEL["features"],
+        "metrics": MODEL.get("metrics", {}),
+        "trainedOn": "synthetic data (simulator in ml/trainer)",
+        "evaluation": "offline, on a held-out synthetic test set",
+    }
+
+
 @app.post("/score")
 def score(request: ScoreRequest):
     if request.schemaVersion != 1:

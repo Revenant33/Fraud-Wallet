@@ -2,14 +2,21 @@ package com.fraudwallet.fraud.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.fraudwallet.fraud.client.TransactionClient;
@@ -18,6 +25,8 @@ import com.fraudwallet.fraud.domain.CaseStatus;
 import com.fraudwallet.fraud.domain.FraudCase;
 import com.fraudwallet.fraud.domain.FraudCaseRepository;
 import com.fraudwallet.fraud.domain.RuleHit;
+import com.fraudwallet.fraud.domain.TransferScore;
+import com.fraudwallet.fraud.domain.TransferScoreRepository;
 
 /**
  * The analyst's work: a queue of cases, and a decision on each.
@@ -43,13 +52,15 @@ public class ReviewService {
     private final FraudCaseRepository cases;
     private final TransactionClient transactions;
     private final AccountFreezer freezer;
+    private final TransferScoreRepository scores;
     private final Clock clock;
 
     public ReviewService(FraudCaseRepository cases, TransactionClient transactions, AccountFreezer freezer,
-                         Clock clock) {
+                         TransferScoreRepository scores, Clock clock) {
         this.cases = cases;
         this.transactions = transactions;
         this.freezer = freezer;
+        this.scores = scores;
         this.clock = clock;
     }
 
@@ -67,10 +78,46 @@ public class ReviewService {
         }
     }
 
-    /** The queue, oldest first. */
-    public List<FraudCase> list(CaseStatus status, int size) {
+    /**
+     * The cases, one page at a time. Every filter is optional: no status means all cases, decided ones
+     * included (a reviewed case is never deleted, so this is the history). {@code from} is inclusive and
+     * {@code to} exclusive. Sorted by creation time; the open queue is worked oldest first, history newest first.
+     */
+    public Page<FraudCase> search(CaseStatus status, CaseSource source, Instant from, Instant to,
+                                  int page, int size, boolean oldestFirst) {
+        if (page < 0) {
+            throw new IllegalArgumentException("page cannot be negative");
+        }
+        if (from != null && to != null && !from.isBefore(to)) {
+            throw new IllegalArgumentException("'from' must be before 'to'");
+        }
         int safeSize = Math.min(Math.max(size, 1), MAX_PAGE);
-        return cases.findByStatusOrderByCreatedAtAsc(status, PageRequest.of(0, safeSize));
+
+        Specification<FraudCase> spec = (root, query, cb) -> cb.conjunction();
+        if (status != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("status"), status));
+        }
+        if (source != null) {
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("source"), source));
+        }
+        if (from != null) {
+            spec = spec.and((root, query, cb) -> cb.greaterThanOrEqualTo(root.<Instant>get("createdAt"), from));
+        }
+        if (to != null) {
+            spec = spec.and((root, query, cb) -> cb.lessThan(root.<Instant>get("createdAt"), to));
+        }
+        Sort sort = Sort.by(oldestFirst ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt")
+                .and(Sort.by(Sort.Direction.ASC, "id")); // the id breaks ties, so pages never overlap
+        return cases.findAll(spec, PageRequest.of(page, safeSize, sort));
+    }
+
+    /** Which model scored each transfer (for cases the model opened). Transfers without a score are absent. */
+    public Map<UUID, String> modelVersions(Collection<UUID> transferIds) {
+        Map<UUID, String> versions = new HashMap<>();
+        for (TransferScore score : scores.findAllById(transferIds)) {
+            versions.put(score.getTransferId(), score.getModelVersion());
+        }
+        return versions;
     }
 
     /** Records the analyst's decision (see the class comment). */

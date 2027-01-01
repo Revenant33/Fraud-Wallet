@@ -1,6 +1,7 @@
 package com.fraudwallet.fraud.client;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.client.RestClient;
@@ -23,10 +24,30 @@ public class ModelClient {
     public record ScoreResponse(double score, String modelVersion, List<Reason> reasons) {
     }
 
+    /** What GET /model returns: identity and OFFLINE evaluation results of the model (no weights). */
+    public record ModelInfo(String modelVersion, String type, List<String> features,
+                            Map<String, Object> metrics, String trainedOn, String evaluation) {
+    }
+
     private final RestClient restClient;
 
     public ModelClient(RestClient restClient) {
         this.restClient = restClient;
+    }
+
+    /** Asks the model who it is and how it did offline. Any failure becomes {@link ModelUnavailableException}. */
+    public ModelInfo info() {
+        try {
+            ModelInfo info = restClient.get().uri("/model").retrieve().body(ModelInfo.class);
+            if (info == null || info.modelVersion() == null) {
+                throw new ModelUnavailableException("model-service gave an unusable answer", null);
+            }
+            return info;
+        } catch (ModelUnavailableException e) {
+            throw e;
+        } catch (RestClientException | IllegalArgumentException e) {
+            throw new ModelUnavailableException("model-service call failed: " + e.getClass().getSimpleName(), e);
+        }
     }
 
     /** Asks the model for a score. Any failure becomes {@link ModelUnavailableException}. */

@@ -7,6 +7,8 @@ and `app/scoring.py` computes the score in plain Python (no scikit-learn or nump
 See `docs/ml/MODEL_CARD.md` for data, results and limits. `modelVersion` (for example `lr-v1-2026-12-30`)
 comes from `model.json`.
 
+Endpoints: `GET /health`, `POST /score`, and `GET /model` (the model's version and its offline evaluation metrics, no weights; the analyst dashboard shows them).
+
 Run the tests (no Docker needed):
 
 ```bash

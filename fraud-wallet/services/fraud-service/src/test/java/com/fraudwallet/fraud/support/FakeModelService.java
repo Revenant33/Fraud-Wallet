@@ -46,6 +46,24 @@ public class FakeModelService implements AutoCloseable {
             exchange.getResponseBody().write(answer);
             exchange.close();
         });
+        server.createContext("/model", exchange -> {
+            byte[] answer;
+            int status;
+            if (down) {
+                status = 503;
+                answer = "{\"detail\":\"down\"}".getBytes(StandardCharsets.UTF_8);
+            } else {
+                status = 200;
+                answer = ("{\"modelVersion\":\"fake-1\",\"type\":\"fake logistic regression\","
+                        + "\"features\":[\"amount\"],"
+                        + "\"metrics\":{\"roc_auc\":0.9,\"at_threshold\":[{\"threshold\":0.8,\"precision\":0.97}]},"
+                        + "\"trainedOn\":\"synthetic data\",\"evaluation\":\"offline\"}").getBytes(StandardCharsets.UTF_8);
+            }
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, answer.length);
+            exchange.getResponseBody().write(answer);
+            exchange.close();
+        });
         server.start();
     }
 

@@ -48,7 +48,8 @@ function FraudReview() {
       setError('')
 
       const data = await api.get('/review/cases?status=OPEN&size=50')
-      setCases(Array.isArray(data) ? data : [])
+      // The API answers a page ({ content, totalElements, ... }); an older plain list is still accepted.
+      setCases(Array.isArray(data) ? data : data?.content ?? [])
     } catch (err) {
       console.error('Failed to load fraud cases:', err)
       setError(describeError(err, 'Unable to load fraud cases.'))

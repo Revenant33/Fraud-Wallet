@@ -1,4 +1,5 @@
 
+import { lazy, Suspense } from 'react'
 import {
   BrowserRouter,
   Navigate,
@@ -14,6 +15,10 @@ import Accounts from './pages/Accounts.jsx'
 import Transfers from './pages/Transfers.jsx'
 import Transactions from './pages/Transactions.jsx'
 import FraudReview from './pages/FraudReview'
+import CaseHistory from './pages/CaseHistory.jsx'
+
+// The charts library is large: only analysts download it.
+const AnalystDashboard = lazy(() => import('./pages/AnalystDashboard.jsx'))
 
 function Sidebar({ isAnalyst }) {
   const username = keycloak.tokenParsed?.preferred_username || 'User'
@@ -25,7 +30,9 @@ function Sidebar({ isAnalyst }) {
   ]
 
   const analystItems = [
+    { path: '/dashboard', icon: '◔', label: 'Dashboard' },
     { path: '/review', icon: '⌕', label: 'Fraud Review' },
+    { path: '/history', icon: '☰', label: 'Case History' },
   ]
 
   const navItems = isAnalyst ? analystItems : customerItems
@@ -103,8 +110,17 @@ function App({ authenticated }) {
         <div className="main-content">
           {isAnalyst ? (
             <Routes>
+              <Route
+                path="/dashboard"
+                element={
+                  <Suspense fallback={<p className="muted" style={{ padding: 40 }}>Loading dashboard...</p>}>
+                    <AnalystDashboard />
+                  </Suspense>
+                }
+              />
               <Route path="/review" element={<FraudReview />} />
-              <Route path="*" element={<Navigate to="/review" replace />} />
+              <Route path="/history" element={<CaseHistory />} />
+              <Route path="*" element={<Navigate to="/dashboard" replace />} />
             </Routes>
           ) : (
             <Routes>

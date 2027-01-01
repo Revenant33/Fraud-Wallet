@@ -56,3 +56,13 @@ def test_unsupported_schema_version_is_refused():
     good = VECTORS["cases"][0]["expected"]
     response = client.post("/score", json={"schemaVersion": 2, "features": good})
     assert response.status_code == 400
+
+
+def test_model_info_gives_offline_metrics_and_no_weights():
+    info = client.get("/model").json()
+    assert info["modelVersion"] == client.get("/health").json()["modelVersion"]
+    assert "synthetic" in info["trainedOn"]
+    assert 0 < info["metrics"]["roc_auc"] <= 1
+    assert info["metrics"]["at_threshold"]
+    assert "coef" not in info and "coef" not in info["metrics"]
+    assert "intercept" not in info

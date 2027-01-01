@@ -6,17 +6,21 @@ import java.util.UUID;
 
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
-public interface FraudCaseRepository extends JpaRepository<FraudCase, UUID> {
+public interface FraudCaseRepository extends JpaRepository<FraudCase, UUID>, JpaSpecificationExecutor<FraudCase> {
 
     boolean existsByTransferId(UUID transferId);
 
     /** Cases in one status, oldest first (the analyst works through the queue in order). */
     List<FraudCase> findByStatusOrderByCreatedAtAsc(CaseStatus status, Pageable pageable);
+
+    /** Cases created in [from, to): the base of the analytics. */
+    List<FraudCase> findByCreatedAtGreaterThanEqualAndCreatedAtLessThan(Instant from, Instant to);
 
     /**
      * Records the analyst's decision, but only if the case is still OPEN. The database decides, so two

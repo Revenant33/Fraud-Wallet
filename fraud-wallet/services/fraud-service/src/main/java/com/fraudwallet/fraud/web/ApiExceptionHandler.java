@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import com.fraudwallet.fraud.client.TransactionClient;
 import com.fraudwallet.fraud.service.CaseAlreadyDecidedException;
 import com.fraudwallet.fraud.service.CaseNotFoundException;
+import com.fraudwallet.fraud.service.ModelUnavailableException;
 
 /** Turns errors into short, safe answers: never a stack trace, never internals. */
 @RestControllerAdvice
@@ -47,6 +48,15 @@ public class ApiExceptionHandler {
     public ProblemDetail handleTransactionUnavailable(TransactionClient.TransactionUnavailableException ex) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
                 "The decision could not be applied right now. The case is still open: try again shortly.");
+        problem.setTitle("Temporarily unavailable");
+        return problem;
+    }
+
+    /** The model information could not be fetched. Scoring is not affected: only this dashboard panel is empty. */
+    @ExceptionHandler(ModelUnavailableException.class)
+    public ProblemDetail handleModelUnavailable(ModelUnavailableException ex) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "The model information is not available right now.");
         problem.setTitle("Temporarily unavailable");
         return problem;
     }
